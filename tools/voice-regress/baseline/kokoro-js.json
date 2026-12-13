@@ -2,12 +2,12 @@
   "replies": 14,
   "joins": 16,
   "roughJoins": 0.625,
-  "f0JumpSt": 1.61,
-  "pauseMs": 63.75,
-  "loudJumpDb": 1.443,
-  "startPitchSt": 1.141,
+  "f0JumpSt": 1.401,
+  "pauseMs": 66.875,
+  "loudJumpDb": 1.941,
+  "startPitchSt": 1.101,
   "leadMs": 50,
-  "tailMs": 444.655,
-  "durationDev": 0.019,
+  "tailMs": 426.557,
+  "durationDev": 0.088,
   "broken": 0
 }

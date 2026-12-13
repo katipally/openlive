@@ -13,6 +13,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { KEEP_S, trimSilence } from "../../../packages/shared/src/speech/trim";
+import { pinKokoroStyle } from "../../../apps/web/src/lib/live/kokoroStyle";
 import { familyInfo } from "../../../apps/web/src/lib/live/pipelineConfig";
 import type { Accel } from "../../../services/agent/src/voice/accel";
 import type { WorkerEvent, WorkerRequest } from "../../../services/agent/src/voice/native-worker";
@@ -152,6 +153,7 @@ const kokoroJs: Engine = {
     env.allowRemoteModels = false;
     const { KokoroTTS } = webRequire("kokoro-js");
     const tts = await KokoroTTS.from_pretrained(KOKORO_REPO, { dtype: "q8", device: "cpu" });
+    pinKokoroStyle(tts);
     const voice = familyInfo("tts", "kokoro")!.defaultVoice!;
     let sampleRate = 24000;
     return {
@@ -286,7 +288,12 @@ export const ENGINES: Engine[] = [
   // The same Supertonic as the agent runs it on this computer (native-worker.ts,
   // onnxruntime-node): its metrics should match the browser's above.
   native("supertonic-agent", "supertonic-3", "supertonic", "OpenRAIL-M", "local", 1, SUPERTONIC_SUMS, SUPERTONIC_LIMITS),
-  // The app's English default (native-worker.ts, onnxruntime-node, CPU build). Local
-  // until a baseline (baseline/phonon.json) and its drift allowance are recorded.
-  native("phonon", "phonon-31m-en", "phonon", "Apache-2.0", "local", 1.5, PHONON_SUMS),
+  // The app's English default (native-worker.ts, onnxruntime-node, CPU build). Its
+  // output moves between runs (sampled noise), so three renders are pooled and the
+  // drift allowance sits past the baseline's own spread (measured 2026-12-13, M4).
+  {
+    ...native("phonon", "phonon-31m-en", "phonon", "Apache-2.0", "local", 1.5, PHONON_SUMS, { f0JumpSt: 2.6, pauseMs: 200, roughJoins: 1, startPitchSt: 1.8 }),
+    renders: 3,
+    drift: { roughJoins: 0.3, startPitchSt: 0.4 },
+  },
 ];
