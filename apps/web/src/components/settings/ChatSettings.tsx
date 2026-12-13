@@ -12,6 +12,7 @@ import { ChatStatusLine } from "@/components/live/ChatStatus";
 import { Section } from "./Section";
 import { LinkRow, useSettingsNav } from "./nav";
 import { AnswerSummary, useDefaultBrain } from "./WhoAnswers";
+import { AgentHistoryRow } from "./AgentHistoryRow";
 import { HistorySection } from "./HistorySection";
 import { SharedSettings } from "./SharedSettings";
 
@@ -40,6 +41,7 @@ export function ChatSettings() {
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
       <ChatHistory />
+      <AgentHistory />
     </div>
   );
 }
@@ -49,8 +51,9 @@ function ChatHistory() {
   const qc = useQueryClient();
   const onScreen = useUi(chatOnScreen);
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const { data: workspaces } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history(onScreen) });
-  const own = workspaces?.flatMap((w) => w.chats.filter((c) => c.source === "openlive"));
+  // Our own chats only: counting them never reads other coding agents' sessions.
+  const { data: workspaces } = useQuery({ queryKey: ["history", "v2", "own"], queryFn: () => api.history(onScreen, true) });
+  const own = workspaces?.flatMap((w) => w.chats);
   const count = own?.length;
   const open = !!onScreen && !!own?.some((c) => c.id === onScreen);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["settings"] }), qc.invalidateQueries({ queryKey: ["history", "v2"] })]);
@@ -61,5 +64,14 @@ function ChatHistory() {
       onClear={() => api.clearChats(onScreen).then(refresh).then(() => true, () => false)}>
       Only conversations started in OpenLive. Sessions from the agents&apos; own CLIs stay as they are.
     </HistorySection>
+  );
+}
+
+/** Whether History lists the sessions other coding agents keep in their own CLIs. Off by default for a new install. */
+function AgentHistory() {
+  return (
+    <Section id="set-chat-agent-history" title="Other coding agents" desc="Their own CLI sessions, listed in History.">
+      <ListGroup><AgentHistoryRow /></ListGroup>
+    </Section>
   );
 }

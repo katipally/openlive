@@ -6,6 +6,20 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Changed
+- **Other coding agents' sessions in History are now opt in.** A new install starts with
+  Settings > Chat > **Other coding agents** off: OpenLive opens none of their session files
+  or databases and starts none of their programs to list sessions, and History shows only
+  your OpenLive conversations, with a quiet link to turn it on. An install that already had
+  History keeps it on and shows one notice in the drawer, **Keep** or **Turn off**, answered
+  once. Off also refuses deleting one of their sessions. What is read, and when, is in
+  [docs/PRIVACY.md](docs/PRIVACY.md#history-and-other-coding-agents).
+
+### Fixed
+- **A hidden agent's sessions are never read.** Hiding an agent in Settings > Agents already
+  hid it from History, but its session files were still scanned; now they are not opened.
+- **Settings > Chat no longer scans other agents just to count your chats.**
+
 ## [0.4.2] - 2026-11-21
 
 ### Added

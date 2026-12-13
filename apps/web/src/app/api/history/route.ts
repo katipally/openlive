@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listChats, chatMessageCounts, deleteChatsBefore, getSetting } from "@openlive/db";
+import { listChats, chatMessageCounts, deleteChatsBefore, getSetting, agentHistoryOn, settleAgentHistory } from "@openlive/db";
 import { historyKeep, KEEP_MS } from "@openlive/flow-store";
 import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@openlive/shared";
 import { mergeListed, readExternalAgentSessions, readListedAgentSessions } from "./agentSessions";
@@ -15,13 +15,15 @@ const isHidden = (id: string | null) => !!id && getSetting(`agentHidden:${id}`) 
 // together, newest first; each chat carries its agent for the row's brand mark.
 // Merges OpenLive's own sessions (from our DB) with each coding agent's OWN
 // external sessions read from disk (source:"external", resumable via ACP
-// loadSession). Only truly empty chats (never spoken in) are hidden — folderless
-// conversations show under a "No folder" workspace, always sorted last.
+// loadSession), only while agentHistory is on and never with `?own=1`. Only
+// truly empty chats (never spoken in) are hidden; folderless conversations show
+// under a "No folder" workspace, always sorted last.
 // OpenLive's own chats are pruned to what Settings > Chat keeps on every read,
 // as Dictate's history is. `?open=` is the conversation on screen, never pruned.
 const openOf = (req: Request) => new URL(req.url).searchParams.get("open") ?? "";
 
 export async function GET(req: Request) {
+  await settleAgentHistory();
   const keep = historyKeep(getSetting("chatHistory"));
   if (keep !== "forever") await deleteChatsBefore(new Date(Date.now() - KEEP_MS[keep]).toISOString(), openOf(req));
   const byCwd = new Map<string, HistoryWorkspace>();
@@ -42,18 +44,21 @@ export async function GET(req: Request) {
   }
 
   // Each agent's own external sessions: from disk, overlaid with the agent's own
-  // ACP session/list where it has one. Hidden agents are skipped entirely (no
-  // discovery work either).
-  const seen = new Set([...byCwd.values()].flatMap((w) => w.chats.map((s) => s.resumeSessionId ?? s.id)));
-  const shown = AGENT_LIST.filter((a) => !isHidden(a.id));
-  const disk = new Map(readExternalAgentSessions().map((a) => [a.agentId, a.sessions]));
-  const listed = new Map((await readListedAgentSessions(shown.map((a) => a.id))).map((a) => [a.agentId, a.sessions]));
-  for (const a of shown) {
-    const l = listed.get(a.id);
-    const sessions = l ? mergeListed(disk.get(a.id) ?? [], l, `${a.label} session`) : disk.get(a.id) ?? [];
-    for (const s of sessions) {
-      if (seen.has(s.id)) continue; // already surfaced as an OpenLive resume of this session
-      add(s.cwd, { id: s.id, title: s.title, updatedAt: s.updatedAt, agentId: a.id, source: "external", resumeSessionId: s.id });
+  // ACP session/list where it has one. Hidden agents are never read or asked, and
+  // with the switch off no agent is.
+  if (agentHistoryOn() && new URL(req.url).searchParams.get("own") !== "1") {
+    const seen = new Set([...byCwd.values()].flatMap((w) => w.chats.map((s) => s.resumeSessionId ?? s.id)));
+    const shown = AGENT_LIST.filter((a) => !isHidden(a.id));
+    const ids = shown.map((a) => a.id);
+    const disk = new Map(readExternalAgentSessions(ids).map((a) => [a.agentId, a.sessions]));
+    const listed = new Map((await readListedAgentSessions(ids)).map((a) => [a.agentId, a.sessions]));
+    for (const a of shown) {
+      const l = listed.get(a.id);
+      const sessions = l ? mergeListed(disk.get(a.id) ?? [], l, `${a.label} session`) : disk.get(a.id) ?? [];
+      for (const s of sessions) {
+        if (seen.has(s.id)) continue; // already surfaced as an OpenLive resume of this session
+        add(s.cwd, { id: s.id, title: s.title, updatedAt: s.updatedAt, agentId: a.id, source: "external", resumeSessionId: s.id });
+      }
     }
   }
 

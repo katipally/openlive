@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@openlive/shared";
 import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@openlive/shared";
-import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore } from "@openlive/db";
+import { createChat, settleAgentHistory, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore } from "@openlive/db";
 import { historyKeep, KEEP_MS } from "@openlive/flow-store/shared";
 import type { Message } from "@openlive/harness";
 import type { Approve, Emit, Session, Tool } from "../capabilities/types.js";
@@ -187,6 +187,7 @@ export class LiveSession {
       // when History is read, so Keep nothing holds without History ever opening.
       const keep = historyKeep(getSetting("chatHistory"));
       if (keep !== "forever") await deleteChatsBefore(new Date(Date.now() - KEEP_MS[keep]).toISOString(), this.chatId).catch((e) => log.warn("live", "prune chats:", e));
+      await settleAgentHistory(); // before this chat exists, so a first call does not make a fresh install look old
       await createChat(this.chatId);
       const prior = this.rehydrate();
       if (prior.length) this.runner.seed(prior);

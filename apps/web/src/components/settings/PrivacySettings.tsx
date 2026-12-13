@@ -9,6 +9,7 @@ import { reportProblemUrl } from "@/lib/reportProblem";
 import { telemetry } from "@/lib/telemetry";
 import { toast } from "@/lib/toast";
 import { useBrainId } from "@/lib/useBrainId";
+import { AgentHistoryRow } from "./AgentHistoryRow";
 import { Section } from "./Section";
 import { LoadingRows, OneLine } from "./common";
 
@@ -61,10 +62,17 @@ export function PrivacySettings() {
     </Section>
   );
 
+  const agentHistory = (
+    <Section id="set-privacy-agent-history" title="Other coding agents" desc="Their own CLI sessions, listed in History.">
+      <ListGroup><AgentHistoryRow /></ListGroup>
+    </Section>
+  );
+
   if (!s.active) {
     return (
       <div className="flex flex-col gap-7">
         <Notice tone="info"><ShieldCheck aria-hidden /> This build doesn&apos;t send usage data, so there is nothing to turn on or off.</Notice>
+        {agentHistory}
         {report}
       </div>
     );
@@ -97,6 +105,7 @@ export function PrivacySettings() {
           </ListRow>
         </ListGroup>
       </Section>
+      {agentHistory}
       <Section id="set-privacy-data" title="Your data" desc="What is kept, and asking for it to be deleted.">
         <ListGroup>
           <ExternalRow href={PRIVACY_URL} label="Privacy policy" detail="What is collected, and why" />
