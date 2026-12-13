@@ -264,7 +264,8 @@ export class Phonon {
   private async decode(latents: Float32Array, from: number, to: number): Promise<Float32Array> {
     const start = Math.max(0, from - CONTEXT_FRAMES), n = to - start;
     const input = this.f32(latents.subarray(start * LATENT, to * LATENT), [1, n, LATENT]);
-    const out = await this.decoder.run({ audio_latents: input, num_frames: this.i64([n], [1]) }).finally(() => release(input));
+    const count = this.i64([n], [1]);
+    const out = await this.decoder.run({ audio_latents: input, num_frames: count }).finally(() => release(input, count));
     const wav = out.audio_values!.data as Float32Array;
     const pcm = wav.slice((from - start) * FRAME_SAMPLES, Math.min(wav.length, n * FRAME_SAMPLES));
     release(out.audio_values, out.audio_lengths);
