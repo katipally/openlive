@@ -230,6 +230,12 @@ and Supertonic render the same every time, and `supertonic-agent` (the same
 Supertonic on onnxruntime-node, as the agent runs it) matches the browser's. The analyzer has unit tests (`src/analyze.test.ts`)
 in `pnpm test`.
 
+The browser's own model downloads are pinned to a Hugging Face commit per repo in
+`REVISIONS` of `apps/web/src/lib/live/weights.ts` (kokoro-js, which takes no revision,
+is pinned by `patches/kokoro-js@1.2.1.patch`). To take an upstream re-upload, move the
+commit there, in the patch and in `src/engines.ts`, then re-run `pnpm voice:regress` against the new files. Cached
+weights are keyed by commit, so a bump downloads them again.
+
 ## Voice engine bake-off
 
 `pnpm voice:bakeoff` weighs a candidate voice engine against the ones the app

@@ -209,7 +209,7 @@ const STT_MAX_BYTES = 60 * SAMPLE_RATE * 4; // 60 s of mono Float32
 const TTS_MAX_CHARS = 5_000;
 const engineDownloads = new Map<string, AbortController>();
 const notInstalled = (name: string) => ({ error: "engine-not-installed", message: `${name} is not downloaded yet` });
-/** onnxruntime-node ships no binary for some platforms (Intel Macs as of 1.30.0). */
+/** onnxruntime-node ships no binary for some platforms (Intel Macs as of 1.31.1). */
 const runnable = (e: NativeEngine) => !onOrt(e) || !!ortProbe();
 /** An engine asked for a language it does not speak refuses rather than
  *  transcribing or reading it wrong. */

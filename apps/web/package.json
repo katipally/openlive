@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
-    "@huggingface/transformers": "^4.3.0",
+    "@huggingface/transformers": "^4.3.2",
     "@openlive/db": "workspace:*",
     "@openlive/flow-store": "workspace:*",
     "@openlive/harness": "workspace:*",
@@ -25,22 +25,22 @@
     "kokoro-js": "^1.2.1",
     "lucide-react": "^1.48.0",
     "motion": "^13.4.4",
-    "next": "^16.3.6",
+    "next": "^16.5.1",
     "next-themes": "^0.4.6",
-    "onnxruntime-web": "^1.30.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "onnxruntime-web": "1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.0",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.4",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }
 }

@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mergePipelineConfig } from "./pipelineConfig";
-import { aboutSize, listed, missingWeights, planModels, voiceModels, weightFiles } from "./weights";
+import { mergePipelineConfig, whisperCheckpoint, WHISPER_SIZE_IDS } from "./pipelineConfig";
+import { aboutSize, KOKORO_REPO, listed, missingWeights, planModels, revisionOf, voiceModels, weightFiles } from "./weights";
 
 const cfg = (stt: string, tts: string, whisperSize = "base", language = "en") =>
   mergePipelineConfig({ language, stt: { engine: stt, whisperSize }, tts: { engine: tts } });
@@ -88,5 +89,17 @@ describe("voice models, as the Chat chip reads them", () => {
     expect(voiceModels(true, false, undefined, true)).toBe("missing");
     expect(voiceModels(true, true, undefined, true)).toBe("ready");
     expect(voiceModels(false, false, undefined, true)).toBe("reading");
+  });
+});
+
+describe("revisionOf", () => {
+  it("pins every Whisper checkpoint and the turn processor", () => {
+    const repos = WHISPER_SIZE_IDS.flatMap((size) => ["en", "es"].flatMap((lang) => (["webgpu", "wasm"] as const).map((tier) => whisperCheckpoint(size, lang, tier))));
+    for (const repo of [...repos, "onnx-community/whisper-tiny.en"]) expect(() => revisionOf(repo), repo).not.toThrow();
+  });
+
+  it("matches the commit the kokoro-js patch pins", () => {
+    const patch = readFileSync(new URL("../../../../../patches/kokoro-js@1.2.1.patch", import.meta.url), "utf8");
+    expect(patch).toContain(revisionOf(KOKORO_REPO));
   });
 });

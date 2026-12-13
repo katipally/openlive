@@ -15,9 +15,9 @@ mkdirSync(out, { recursive: true });
 const nm = (pkg) => realpathSync(join(here, "..", "node_modules", pkg));
 const vadPkg = nm("@ricky0123/vad-web");
 const vadDist = join(vadPkg, "dist");
-// The ort wasm pair must match the onnxruntime-web copy vad-web itself imports,
-// which can differ from the app's own; resolve it from vad-web's location. The
-// ./wasm subpath is used because onnxruntime-web doesn't export ./package.json.
+// The ort wasm pair must match the onnxruntime-web copy vad-web itself imports;
+// resolve it from vad-web's location. The ./wasm subpath is used because
+// onnxruntime-web doesn't export ./package.json.
 const ortDist = dirname(createRequire(join(vadPkg, "package.json")).resolve("onnxruntime-web/wasm"));
 
 const files = [

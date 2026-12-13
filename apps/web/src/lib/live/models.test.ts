@@ -492,7 +492,7 @@ describe("download consent", () => {
   });
 
   it("plans the download from what the cache lacks, sized by the hub's listing", async () => {
-    const held = "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx";
+    const held = "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx";
     vi.stubGlobal("caches", { match: async (url: string) => (url === held ? new Response("") : undefined) });
     const fetch = vi.fn(async (url: string) => Response.json(url.includes("Kokoro")
       ? [{ path: "onnx/model_quantized.onnx", size: 134, lfs: { size: 92_361_116 } }]
@@ -506,7 +506,7 @@ describe("download consent", () => {
     empty();
     fetch.mockImplementation(async () => Response.json([{ path: "smart-turn-v3.2-cpu.onnx", size: 8_679_182 }]));
     await models.voiceDownloadPlan();
-    expect(fetch.mock.calls.map(([url]) => url)).toContain("https://huggingface.co/api/models/pipecat-ai/smart-turn-v3/tree/main");
+    expect(fetch.mock.calls.map(([url]) => url)).toContain("https://huggingface.co/api/models/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93");
   });
 
   it("plans and loads no browser voice for a use that never speaks, and joins no such load for one that does", async () => {

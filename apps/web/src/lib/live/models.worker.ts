@@ -13,7 +13,7 @@ import * as ort from "onnxruntime-web";
 import type { Supertonic } from "@openlive/shared/speech/supertonic";
 import { loadSupertonic } from "./supertonic";
 import { whisperMaxTokens } from "./pipelineConfig";
-import { KOKORO_REPO, ModelsNotDownloaded, refuseUnagreed, voiceWeights, whisperWeights } from "./weights";
+import { KOKORO_REPO, ModelsNotDownloaded, refuseUnagreed, revisionOf, voiceWeights, whisperWeights } from "./weights";
 import { trimSilence, KEEP_S } from "@openlive/shared/speech/trim";
 
 env.allowLocalModels = false; // fetch from the hub, then cache
@@ -60,7 +60,7 @@ async function ensureWhisper(id: string, allow: ReadonlySet<string>, progress_ca
   await refuseUnagreed(whisperWeights(id, deviceTier), allow);
   if (asr && asrModel === id) return;
   if (asr) { const old = asr; asr = null; asrModel = ""; await serial(async () => old.dispose?.()).catch(() => {}); }
-  whisperLoading ??= pipeline("automatic-speech-recognition", id, { device: deviceTier, dtype: sttDtype(id, deviceTier === "webgpu" ? "fp32" : "q8") as never, progress_callback })
+  whisperLoading ??= pipeline("automatic-speech-recognition", id, { revision: revisionOf(id), device: deviceTier, dtype: sttDtype(id, deviceTier === "webgpu" ? "fp32" : "q8") as never, progress_callback })
     .then((p: any) => { asr = p; asrModel = id; asrMultilingual = sttIsMultilingual(id); }).finally(() => { whisperLoading = null; });
   return whisperLoading;
 }

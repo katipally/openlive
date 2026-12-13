@@ -58,7 +58,7 @@ function copySherpa() {
 }
 
 // onnxruntime-node carries every platform's binary (bin/napi-v6/<os>/<arch>);
-// only the target OS's ship. It has none for Intel Macs (1.30.0), where
+// only the target OS's ship. It has none for Intel Macs (1.31.1), where
 // Supertonic stays in the browser. On Linux x64 its postinstall adds the CUDA
 // provider libraries, which ship as installed.
 function copyOrt() {

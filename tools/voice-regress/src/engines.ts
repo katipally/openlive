@@ -192,7 +192,7 @@ const supertonic: Engine = {
     const sums = SUPERTONIC_SUMS;
     await fetchPinned(`${SUPERTONIC_REPO}/${SUPERTONIC_REV}`, dir, sums);
     await verify(dir, sums);
-    const file = (url: string) => join(dir, url.split("/resolve/main/")[1] ?? "");
+    const file = (url: string) => join(dir, url.split(`/resolve/${SUPERTONIC_REV}/`)[1] ?? "");
     (globalThis as { caches?: unknown }).caches = {
       open: async () => ({ match: async (url: string) => (existsSync(file(url)) ? new Response(readFileSync(file(url))) : undefined), put: async () => {} }),
     };
