@@ -76,7 +76,7 @@ describe("switch notice", () => {
     const lines = switchNotice("es", changes, unsupported, (id) => engineName(id, [...catalog, { variants: [{ id: "moonshine-base-en-int8", name: "Moonshine Base" }] }]));
     expect(lines).toEqual([
       { text: "Speech-to-text switched from Moonshine Base to Whisper for Spanish.", download: undefined },
-      { text: "Text-to-speech switched from Kokoro to Supertonic for Spanish.", download: undefined },
+      { text: "Text-to-speech switched from Phonon to Supertonic for Spanish.", download: undefined },
     ]);
   });
   test("a download and an uncovered stage each get their line", () => {

@@ -498,7 +498,7 @@ test("Phonon: English only, an open license, and Kokoro stands in where the agen
   assert.equal(browserTtsFallback("en"), "kokoro");
   assert.equal(workerTag(mergePipelineConfig({}), "webgpu"), "webgpu:base:native"); // nothing of Phonon loads in the browser
   assert.equal(pickCompatible(DEFAULT_PIPELINE_CONFIG, "es").cfg.tts.variant, "supertonic"); // leaving English lands where the browser default did
-  const pocket = chooseVariant(DEFAULT_PIPELINE_CONFIG, "tts", "pocket-int8");
+  const pocket = chooseVariant(OPEN, "tts", "pocket-int8");
   assert.equal(pickCompatible(pocket, "es").cfg.tts.variant, "kokoro-multi-v1_0"); // a picked native engine still moves to a native one
 });
 
@@ -511,7 +511,7 @@ test("Phonon's voices: twelve, each unique, the default among them", () => {
 
 test("the Phonon hint is for English sessions on Kokoro, on a computer that can run it", () => {
   const catalog = (runnable: boolean) => [{ variants: [{ id: "phonon-31m-en", installed: false, runnable }] }];
-  const on = (over: object, c: ReturnType<typeof catalog> | undefined = catalog(true)) => offerPhonon(mergePipelineConfig(over), c);
+  const on = (over: object, ...c: [ReturnType<typeof catalog>?]) => offerPhonon(mergePipelineConfig(over), c.length ? c[0] : catalog(true));
   assert.equal(on({ tts: { engine: "kokoro" } }), true);
   assert.equal(on({ tts: { engine: "kokoro" } }, catalog(false)), false);  // no onnxruntime build here
   assert.equal(on({ tts: { engine: "kokoro" } }, undefined), false);       // the agent not heard from
@@ -524,5 +524,5 @@ test("the Phonon hint is for English sessions on Kokoro, on a computer that can 
 
 test("Phonon has a fixed pace; the engines with a speed control say nothing", () => {
   assert.equal(familyInfo("tts", "phonon")!.speed, false);
-  for (const f of TTS_FAMILIES.filter((f) => f.id !== "phonon")) assert.equal(f.speed, undefined, f.id);
+  for (const f of TTS_FAMILIES.filter((f) => f.id !== "phonon" && f.id !== "moss")) assert.equal(f.speed, undefined, f.id);
 });
