@@ -80,6 +80,12 @@ describe("serverChanges", () => {
     expect(serverChanges({ chatHistory: "week" }, { chatHistory: "nonsense" })).toEqual([{ setting: "chat_history_keep", value: "forever" }]);
   });
 
+  it("reports other coding agents' sessions in History as on or off, never the notice's answer alone", () => {
+    expect(serverChanges({ agentHistory: "on" }, { agentHistory: "off" })).toEqual([{ setting: "agent_history", value: "off" }]);
+    expect(serverChanges({ agentHistory: "off" }, { agentHistory: "on" })).toEqual([{ setting: "agent_history", value: "on" }]);
+    expect(serverChanges({ agentHistory: "on", agentHistoryNotice: "pending" }, { agentHistory: "on", agentHistoryNotice: "done" })).toEqual([]);
+  });
+
   it("never reports keys the table does not have (project folder, agent commands)", () => {
     expect(serverChanges({}, { agentCwd: "/Users/me/secret", "acpCommand:codex": "codex --x" })).toEqual([]);
   });

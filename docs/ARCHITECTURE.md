@@ -83,10 +83,14 @@ over stdio ("LSP for agents"). Design points:
   replayed updates rebuild the transcript. Each failure falls through to the
   next, then to a fresh session, silently (the original stays on disk and in
   History).
-- **The agent's own sessions.** History scans each agent's session store on
-  disk and, for agents advertising `sessionCapabilities.list`, lays the agent's
-  own `session/list` over it (`GET /agents/sessions`: initialize only, cached a
-  minute, never spawned when the CLI is not on PATH).
+- **The agent's own sessions.** While the `agentHistory` setting is on (decided
+  once per install by `settleAgentHistory` in `@openlive/db`: off for a new
+  install, on for one that already held chats or settings), History scans the
+  session store on disk of each agent that is not hidden and, for agents
+  advertising `sessionCapabilities.list`, lays the agent's own `session/list` over
+  it (`GET /agents/sessions`: initialize only, cached a minute, never spawned when
+  the CLI is not on PATH, and an empty answer while the setting is off). Off, no
+  store is opened and no CLI is started.
 - **Slash commands.** `available_commands_update` rides `agent_meta` as
   `commands` for the composer's slash menu. A typed "/name args" that names an
   advertised command is sent alone as the prompt's first text block, per ACP;
@@ -164,9 +168,11 @@ over stdio ("LSP for agents"). Design points:
 History also surfaces each agent's **own** on-disk sessions
 (`apps/web/src/app/api/history/agentSessions.ts` — Claude JSONL, Codex rollouts,
 Cursor meta, OpenCode/Hermes read-only sqlite), deduped against OpenLive's chats,
-so everything you did in the CLI shows up too. Gemini CLI, GitHub Copilot, Kiro and
-Pi have no on-disk parser: Copilot and Pi are listed through their own `session/list`,
-and Gemini's and Kiro's sessions from outside OpenLive do not appear.
+so everything you did in the CLI shows up too, while Settings > Chat > Other coding
+agents is on (and never for an agent hidden in Settings > Agents). Gemini CLI,
+GitHub Copilot, Kiro and Pi have no on-disk parser: Copilot and Pi are listed
+through their own `session/list`, and Gemini's and Kiro's sessions from outside
+OpenLive do not appear.
 
 ## The voice loop (`apps/web/src/lib/live`)
 

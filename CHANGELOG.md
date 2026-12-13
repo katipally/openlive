@@ -11,6 +11,18 @@ Releases before 0.1.9 predate this file — see the
 - **Speech runtime updated.** transformers.js 4.3.2 and onnxruntime 1.31.1 for both the browser and the agent. The two copies of onnxruntime-web the install used to carry are one now, and onnxruntime-web and onnxruntime-node stay on the same version.
 - **Agent Client Protocol SDK 2.15 and MCP SDK 2.5.** Next.js 16.5, React 19.3.1, Tailwind 4.3.5 and Vitest 5.1 come along.
 - **In-browser voice models are pinned to a Hugging Face commit** (Whisper, Kokoro, Supertonic and Smart-Turn), so an upstream re-upload can no longer change what ships. Models already downloaded are fetched again once, under their pinned address, with the usual ask first.
+- **Other coding agents' sessions in History are now opt in.** A new install starts with
+  Settings > Chat > **Other coding agents** off: OpenLive opens none of their session files
+  or databases and starts none of their programs to list sessions, and History shows only
+  your OpenLive conversations, with a quiet link to turn it on. An install that already had
+  History keeps it on and shows one notice in the drawer, **Keep** or **Turn off**, answered
+  once. Off also refuses deleting one of their sessions. What is read, and when, is in
+  [docs/PRIVACY.md](docs/PRIVACY.md#history-and-other-coding-agents).
+
+### Fixed
+- **A hidden agent's sessions are never read.** Hiding an agent in Settings > Agents already
+  hid it from History, but its session files were still scanned; now they are not opened.
+- **Settings > Chat no longer scans other agents just to count your chats.**
 
 ## [0.4.2] - 2026-11-21
 

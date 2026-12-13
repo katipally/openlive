@@ -145,8 +145,9 @@ A voice call with your AI, in the OpenLive window. The full guide is
   (ask / accept edits / bypass), and the agent's other options switch mid-call, all
   reported by the agent itself over ACP.
 - **Sessions are the agent's own.** A call with Claude Code lands in
-  `~/.claude/projects/…` where `claude --resume` finds it, and the agent's existing
-  CLI sessions show up in OpenLive's History. Resume from either side.
+  `~/.claude/projects/…` where `claude --resume` finds it. Turn on Settings > Chat >
+  **Other coding agents** (off for a new install) and the agents' existing CLI
+  sessions show up in OpenLive's History too. Resume from either side.
 - **Permission relay.** When the agent wants to run a command or edit files,
   OpenLive speaks the question; answer by voice ("yes" / "no") or tap.
 - **Narrated progress.** Optional, in calls and in Flow alike (Settings > Voice):
@@ -262,6 +263,12 @@ screenshots with them. A conversation or session still open is never deleted,
 and Chat's only ever touches conversations started in OpenLive: the agents' own
 CLI sessions are left alone.
 
+Chat's History lists your other coding agents' own CLI sessions only if you turn on
+Settings > Chat > **Other coding agents**. It is off for a new install; an existing one
+keeps it on and asks once. Off, OpenLive opens none of those agents' files and starts none
+of their programs. What is read, and how to turn it off, is in
+[docs/PRIVACY.md](docs/PRIVACY.md#history-and-other-coding-agents).
+
 ### Command palette and tray
 
 `⌘K` (`Ctrl+K` on Windows and Linux) opens the command palette. The tray (menu
@@ -375,6 +382,8 @@ keys, model ids or error text.
   name, and nothing is sent until you send it. Usage data is kept 24 months, then deleted.
 - Logs and crash details are never uploaded. **Report a problem** in Settings > Privacy
   opens a GitHub issue you write yourself.
+- Other coding agents' own sessions appear in History only if you allow it, on this
+  computer, never uploaded: Settings > Chat > **Other coding agents**, off for a new install.
 
 Everything OpenLive keeps on your computer is in one folder, like `~/.claude`:
 `~/.openlive` on macOS and Linux, `%USERPROFILE%\.openlive` on Windows. Settings >

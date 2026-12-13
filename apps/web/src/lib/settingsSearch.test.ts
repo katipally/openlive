@@ -114,7 +114,7 @@ describe("settings search", () => {
   it("files Chat's own rows under Chat, narration under Voice, and the engine under Speech engine", () => {
     // Calls and Flow narrate the same way, so it is set once, in Voice.
     expect(SETTINGS_INDEX.find((e) => e.label === "Narrate agent progress")!.tab).toBe("voice");
-    for (const a of ["set-chat-status", "set-chat-brain", "set-chat-history", "set-chat-shared"]) expect(SETTINGS_INDEX.find((e) => e.anchor === a)!.tab).toBe("chat");
+    for (const a of ["set-chat-status", "set-chat-brain", "set-chat-history", "set-chat-agent-history", "set-chat-shared"]) expect(SETTINGS_INDEX.find((e) => e.anchor === a)!.tab).toBe("chat");
     // How a call listens is How you talk, under General, no longer Chat's own.
     expect(SETTINGS_INDEX.some((e) => e.anchor === "set-chat-ptt")).toBe(false);
     expect(SETTINGS_INDEX.find((e) => e.label === "Speech-to-text")!.tab).toBe("engine");
@@ -169,7 +169,7 @@ describe("privacy settings", () => {
 
   it("file every row under the Privacy tab", () => {
     const rows = SETTINGS_INDEX.filter((e) => e.tab === "privacy");
-    expect(rows.map((e) => e.label)).toEqual(["Share anonymous usage", "What is shared", "Privacy policy", "Ask for feedback", "Install ID", "Your anonymous name", "Request deletion", "Report a problem"]);
+    expect(rows.map((e) => e.label)).toEqual(["Share anonymous usage", "What is shared", "Privacy policy", "Ask for feedback", "Install ID", "Your anonymous name", "Other coding agents in History", "Request deletion", "Report a problem"]);
     for (const e of rows) expect(e.desktop).toBe(true);
   });
 });

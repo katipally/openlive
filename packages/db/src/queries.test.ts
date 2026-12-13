@@ -175,4 +175,41 @@ describe("sqlite chat store + JSON migration", () => {
     expect(b.title).toBe(a.title);
     expect(q.listChats()).toHaveLength(1);
   });
+  describe("other coding agents in History", () => {
+    it("starts off on a fresh install, with no notice, and nothing is read until it is settled", async () => {
+      const q = await freshDb();
+      expect(q.agentHistoryOn()).toBe(false);
+      await q.settleAgentHistory();
+      expect(q.getAllSettings()).toEqual({ agentHistory: "off" });
+      expect(q.agentHistoryOn()).toBe(false);
+    });
+
+    it("stays on, with the one-time notice pending, for an install that already had settings", async () => {
+      writeFileSync(join(dir, "settings.json"), JSON.stringify({ chatHistory: "week" }));
+      const q = await freshDb();
+      await q.settleAgentHistory();
+      expect(q.getAllSettings()).toEqual({ chatHistory: "week", agentHistory: "on", agentHistoryNotice: "pending" });
+      expect(q.agentHistoryOn()).toBe(true);
+    });
+
+    it("stays on, with the notice pending, for an install that already had chats", async () => {
+      const q = await freshDb();
+      await q.createChat("old");
+      await q.settleAgentHistory();
+      expect(q.getAllSettings()).toEqual({ agentHistory: "on", agentHistoryNotice: "pending" });
+    });
+
+    it("decides once: a later answer, or more chats, never change it", async () => {
+      const q = await freshDb();
+      await q.settleAgentHistory();
+      await q.createChat("later");
+      await q.setSetting("chatHistory", "week");
+      await q.settleAgentHistory();
+      expect(q.getSetting("agentHistory")).toBe("off");
+      await q.setSetting("agentHistory", "on");
+      await Promise.all([q.settleAgentHistory(), q.settleAgentHistory()]);
+      expect(q.getSetting("agentHistory")).toBe("on");
+      expect(q.getSetting("agentHistoryNotice")).toBeUndefined();
+    });
+  });
 });

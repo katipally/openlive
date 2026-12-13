@@ -126,6 +126,7 @@ const SETTINGS = {
   flow_key: { values: TOGGLE_KEYS },
   dictate_key: { values: TOGGLE_KEYS },
   chat_history_keep: { values: HISTORY_KEEPS },
+  agent_history: { values: ON_OFF },
   flow_history_keep: { values: HISTORY_KEEPS },
   dictate_history_keep: { values: HISTORY_KEEPS },
 } as const;

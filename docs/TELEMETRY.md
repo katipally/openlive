@@ -810,6 +810,7 @@ These are the settings `setting_changed` can report, with the values each one ca
 | `flow_key` | The key double-tapped to open Flow: a key group by name, or `other` for one side of a key or a spare key, never which. | `ctrl`, `option`, `shift`, `command`, `fn`, `other` | none |
 | `dictate_key` | The key double-tapped to open Dictate, reported as `flow_key` is. | `ctrl`, `option`, `shift`, `command`, `fn`, `other` | none |
 | `chat_history_keep` | How long OpenLive's own conversations are kept. Agents' own CLI sessions are never touched. | `off`, `day`, `week`, `month`, `forever` | none |
+| `agent_history` | History shows sessions from other coding agents, on or off. Never which sessions, titles or folders. | `on`, `off` | none |
 | `flow_history_keep` | How long Flow's sessions and their screenshots are kept. | `off`, `day`, `week`, `month`, `forever` | none |
 | `dictate_history_keep` | How long dictations are kept. | `off`, `day`, `week`, `month`, `forever` | none |
 

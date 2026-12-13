@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { AGENT_REGISTRY, isAgentId } from "@openlive/shared";
-import { getSetting } from "@openlive/db";
+import { agentHistoryOn, getSetting } from "@openlive/db";
 import { widenedPath, wslHostFor } from "@openlive/shared/node";
 import { AcpAgent } from "./acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type AgentId } from "./index.js";
@@ -80,7 +80,8 @@ agentRoutes.get("/models", async (c) => {
 
 // The agent's own sessions over ACP session/list, for History. Same economics as
 // the models probe: initialize only (no session is made), cached, one probe per
-// agent at a time. An agent that is not on PATH is never spawned, since `npx -y`
+// agent at a time. Only while History shows other agents' sessions (agentHistory).
+// An agent that is not on PATH is never spawned, since `npx -y`
 // would download an adapter for a CLI the user doesn't have.
 const LIST_CACHE_MS = 60_000;
 const LIST_MAX = 60;
@@ -122,6 +123,8 @@ async function listProbe(id: AgentId): Promise<Listed> {
 agentRoutes.get("/sessions", async (c) => {
   const id = c.req.query("agent")?.trim() ?? "";
   if (!isAgentId(id)) return c.json({ error: "unknown agent" }, 400);
+  // Settings > Chat > other coding agents: off means no CLI is started to list sessions.
+  if (!agentHistoryOn()) return c.json({ supported: false, sessions: [] } satisfies Listed);
   const hit = listCache.get(id);
   if (hit && Date.now() - hit.at < LIST_CACHE_MS) return c.json(hit.listed);
   let run = listInflight.get(id);
