@@ -8,11 +8,12 @@ describe("language names", () => {
     expect(languageLabel("es")).toBe("Español (Spanish)");
     expect(languageLabel("ja")).toBe("日本語 (Japanese)");
     expect(languageLabel("zh")).toBe("中文 (Chinese, Mandarin)");
+    expect(languageLabel("ar")).toBe("العربية (Arabic)");
   });
   test("a greyed engine names the curated languages it speaks, in the picker's order", () => {
     expect(languagesNote(["en"])).toBe("English only");
     expect(languagesNote(["en", "es", "de", "fr"])).toBe("English, Spanish, French, German");
-    expect(languagesNote(["nl", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"])).toBe("All 12 languages");
+    expect(languagesNote(["nl", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"])).toBe("All 13 languages");
   });
 });
 

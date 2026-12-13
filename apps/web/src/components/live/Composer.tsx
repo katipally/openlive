@@ -230,7 +230,7 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
               </motion.span>
             )}
           </AnimatePresence>
-          <textarea ref={field} value={text} rows={1} onChange={(e) => change(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
+          <textarea ref={field} dir="auto" value={text} rows={1} onChange={(e) => change(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
             onBlur={() => setForced(false)}
             placeholder={command ? (command.hint ?? "Add details, or press Enter") : commands.length ? "Type a message, or / for commands" : "Type a message"}
             aria-label="Type a message" aria-autocomplete={commands.length ? "list" : undefined}

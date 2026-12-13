@@ -6,6 +6,13 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Added
+- **Arabic speech recognition.** Pick Arabic in Settings > Voice and OpenLive hears you with
+  Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
+  in the transcript, Flow, history titles, dictate and the message box, and the Arabic
+  question mark and comma now pace and split spoken sentences. Until the MOSS-TTS-Nano voice
+  is installed, replies show as text and OpenLive says no voice is ready. (#66)
+
 ## [0.4.2] - 2026-11-21
 
 ### Added

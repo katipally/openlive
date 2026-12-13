@@ -3,7 +3,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AlertCircle, ArrowDown, Brain, Check, ChevronRight, Copy, Download, Image as ImageIcon, Keyboard, ListTodo, Loader2, PanelRightClose } from "lucide-react";
 import { useChat, type ChatMsg, type Part } from "@/lib/chatStore";
@@ -150,8 +150,8 @@ function QueuedBubble({ id, text, images }: { id: string; text: string; images: 
   const drop = () => { const st = useLiveStore.getState(); st.set({ typedQueue: st.typedQueue.filter((q) => q.id !== id) }); };
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md border border-dashed border-border-heavy px-3 py-1.5 text-body text-muted-foreground">
-        {images > 0 && <span className="mr-1 inline-flex items-center gap-1 text-faint"><ImageIcon className="size-3.5" />{images}</span>}{text}
+      <div dir="auto" className="ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md border border-dashed border-border-heavy px-3 py-1.5 text-body text-muted-foreground">
+        {images > 0 && <span className="me-1 inline-flex items-center gap-1 text-faint"><ImageIcon className="size-3.5" />{images}</span>}{text}
       </div>
       <span className="flex items-center gap-2 text-micro text-faint">
         Sends when the reply ends
@@ -229,6 +229,21 @@ function CopyButton({ text, label, className }: { text: string; label: string; c
   );
 }
 
+// Each block takes its own direction from its first strong letter, so Arabic and
+// English blocks mix in one reply. Module level: the components keep their identity across renders.
+const BIDI_BLOCKS = {
+  p: ({ children }) => <p dir="auto">{children}</p>,
+  ul: ({ children, className }) => <ul dir="auto" className={className}>{children}</ul>,
+  ol: ({ children, className, start }) => <ol dir="auto" className={className} start={start}>{children}</ol>,
+  blockquote: ({ children }) => <blockquote dir="auto">{children}</blockquote>,
+  h1: ({ children }) => <h1 dir="auto">{children}</h1>,
+  h2: ({ children }) => <h2 dir="auto">{children}</h2>,
+  h3: ({ children }) => <h3 dir="auto">{children}</h3>,
+  h4: ({ children }) => <h4 dir="auto">{children}</h4>,
+  th: ({ children, style }) => <th dir="auto" style={style}>{children}</th>,
+  td: ({ children, style }) => <td dir="auto" style={style}>{children}</td>,
+} satisfies Components;
+
 // Agent replies are markdown — render them as such (code blocks with a copy
 // button, inline code, lists, links, tables via GFM). react-markdown builds
 // React elements, so model-authored text can't inject HTML. Memoized: markdown
@@ -240,13 +255,14 @@ const MarkdownText = memo(function MarkdownText({ text, muted }: { text: string;
         remarkPlugins={[remarkGfm]}
         components={{
           pre: ({ children }) => <>{children}</>, // the code renderer below owns the block chrome
+          ...BIDI_BLOCKS,
           code: ({ className, children }) => {
             const body = String(children ?? "");
             if (!body.includes("\n") && !className) {
               return <code className="rounded-sm bg-foreground/8 px-1 py-0.5 font-mono text-label">{body}</code>;
             }
             return (
-              <span className="group/code relative my-1.5 block overflow-hidden rounded-lg bg-surface shadow-xs">
+              <span dir="ltr" className="group/code relative my-1.5 block overflow-hidden rounded-lg bg-surface shadow-xs">
                 <CopyButton text={body.replace(/\n$/, "")} label="Copy code"
                   className="absolute right-1.5 top-1.5 rounded-md opacity-0 surface-float transition group-hover/code:opacity-100 has-focus-visible:opacity-100" />
                 <code className="openlive-scroll block overflow-x-auto whitespace-pre p-2.5 font-mono text-label leading-relaxed">{body}</code>
@@ -271,7 +287,7 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
   if (msg.aside) {
     return (
       <div className={cn("flex flex-col items-end gap-0.5", rise)}>
-        <div className="ol-selectable max-w-[85%] rounded-xl rounded-br-md border border-dashed border-border px-3 py-1.5 text-body text-faint">{msg.text}</div>
+        <div dir="auto" className="ol-selectable max-w-[85%] rounded-xl rounded-br-md border border-dashed border-border px-3 py-1.5 text-body text-faint">{msg.text}</div>
         <span className="text-micro text-faint">
           Taken as side talk, not sent{onSendAside && <> · <button onClick={() => onSendAside(msg.id)} className="hit underline underline-offset-2 hover:text-foreground">Send it</button></>}
         </span>
@@ -288,7 +304,7 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
             {msg.images.map((src, i) => <img key={i} src={src} alt={`Attached image ${i + 1}`} className="max-h-28 max-w-full rounded-lg object-cover shadow-xs" />)}
           </div>
         )}
-        <div className={cn("ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md px-3 py-1.5 text-body", other ? "bg-foreground/10 text-foreground" : "bg-accent-soft text-foreground")}>{msg.text}</div>
+        <div dir="auto" className={cn("ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md px-3 py-1.5 text-body", other ? "bg-foreground/10 text-foreground" : "bg-accent-soft text-foreground")}>{msg.text}</div>
         {msg.typed && <span className="flex items-center gap-1 text-micro text-faint"><Keyboard aria-hidden className="size-3" />Typed</span>}
         {/* Only a turn with a logged judgment: the mark is a training label. */}
         {msg.judged && onNotForYou && (msg.notForYou
@@ -316,7 +332,7 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
         // render it as plain text (spoken prose has no markdown by design) and
         // flip to markdown once the segment closes or the turn finishes.
         return live
-          ? <div key={i} className="min-w-0 whitespace-pre-wrap text-body text-foreground">{seg.text}</div>
+          ? <div key={i} dir="auto" className="min-w-0 whitespace-pre-wrap text-body text-foreground">{seg.text}</div>
           : <MarkdownText key={i} text={seg.text} />;
       })}
       {!streaming && fullText && (

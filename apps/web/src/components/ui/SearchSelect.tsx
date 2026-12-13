@@ -97,7 +97,7 @@ export function SearchSelect({
         <div ref={menuRef} className={cn("absolute z-20 w-full overflow-hidden", menuPanel, fit.up ? "bottom-full mb-1.5" : "mt-1.5")}>
           <div className="mb-1 flex items-center gap-2 border-b border-border px-2.5 pb-2 pt-1">
             <Search className="size-3.5 shrink-0 text-faint" aria-hidden />
-            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
+            <input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
               placeholder={searchPlaceholder} aria-label={searchPlaceholder}
               role="combobox" aria-expanded aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={filtered[active] ? optionId(active) : undefined}

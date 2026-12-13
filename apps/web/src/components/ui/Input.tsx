@@ -33,7 +33,7 @@ export function Input({ size = "field", invalid, icon, trailing, className, type
       invalid ? "ol-shake border-destructive focus-within:border-destructive focus-within:ring-destructive/15" : "focus-within:ring-accent/15",
       SIZE[size], className)}>
       {icon && <span aria-hidden className="contents">{icon}</span>}
-      <input type={type} aria-invalid={invalid || undefined} {...input}
+      <input type={type} dir="auto" aria-invalid={invalid || undefined} {...input}
         className="h-full min-w-0 flex-1 bg-transparent text-inherit outline-none placeholder:text-faint disabled:cursor-not-allowed" />
       {trailing}
     </span>
@@ -43,7 +43,7 @@ export function Input({ size = "field", invalid, icon, trailing, className, type
 /** Input's multi-line sibling: the same field, growing by hand (resize-y). */
 export function Textarea({ invalid, className, ...rest }: ComponentProps<"textarea"> & { invalid?: boolean }) {
   return (
-    <textarea aria-invalid={invalid || undefined} {...rest}
+    <textarea dir="auto" aria-invalid={invalid || undefined} {...rest}
       className={cn("w-full min-w-0 resize-y rounded-md border border-border bg-control px-3 py-2 text-body leading-relaxed text-foreground shadow-xs outline-none transition placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-50",
         invalid && "border-destructive focus:border-destructive focus:ring-destructive/15", className)} />
   );

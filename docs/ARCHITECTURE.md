@@ -616,10 +616,10 @@ device. The call's top bar shows the session's median voice-to-voice time, and
 its popover the median and p95 of each stage.
 
 A session runs in **one language** (`language` in `pipelineConfig.ts`: en, es, fr,
-de, it, pt, hi, zh, ja, ko, uk, ru) and every stage follows it: STT gets `lang` (Whisper
+de, it, pt, hi, zh, ja, ko, uk, ru, ar) and every stage follows it: STT gets `lang` (Whisper
 switches from its `.en` build to the multilingual build of the same size and
 pins the language), TTS gets it (Supertonic as its language tag), the chunker
-splits on Chinese, Japanese and Devanagari sentence marks, and the English
+splits on Chinese, Japanese, Devanagari and Arabic sentence marks, and the English
 turn-taking word list applies to English only. Each `user_text` / `flow_text`
 carries it, and the reply follows: one "Always reply in …" line in the built-in
 model's system prompt, or at the head of the turn for a coding agent over ACP.

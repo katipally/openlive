@@ -50,6 +50,7 @@ const LANG_TEXT: Record<string, { rate: number; spaced: boolean; maxChunk: numbe
   zh: { rate: 4.5, spaced: false, maxChunk: 120, maxSpoken: 150 },
   ja: { rate: 7, spaced: false, maxChunk: 120, maxSpoken: 150 },
   ko: { rate: 8, spaced: true, maxChunk: 120, maxSpoken: 150 },
+  ar: { rate: 12, spaced: true, maxChunk: MAX_CHUNK_CHARS, maxSpoken: 2 * MAX_CHUNK_CHARS },
 };
 const langText = (lang: string) => LANG_TEXT[lang] ?? LANG_TEXT.en!;
 
@@ -96,7 +97,7 @@ const TRAILING = new Set(["to","the","a","an","and","but","so","or","of","for","
 /** English only: the word list is English. Every other language leaves a pause
  *  to Smart-Turn, plus a trailing comma or ellipsis the transcriber wrote. */
 export function endsMidThought(text: string, lang = "en"): boolean {
-  if (lang !== "en") return /(?:[,，、…]|\.\.\.)\s*$/.test(text);
+  if (lang !== "en") return /(?:[,，、،…]|\.\.\.)\s*$/.test(text);
   // A question mark closes the thought: "what time is it?" ends on "it" and is done.
   if (/\?\s*$/.test(text)) return false;
   // Keep digits — "set it to 250" ends on "250", NOT on the filler "to" (stripping
@@ -125,10 +126,13 @@ const BACKCHANNELS: Record<LanguageCode, string[]> = {
   ko: ["네", "예", "응", "어", "음", "아", "오", "그래", "그래요", "그렇죠", "그렇구나", "맞아", "맞아요", "맞습니다", "알겠어", "알겠어요", "좋아", "좋아요", "오케이", "흠", "아하"],
   uk: ["так", "ага", "угу", "ясно", "зрозуміло", "добре", "гаразд", "точно", "авжеж", "звісно", "окей", "ок", "аха", "ого", "супер", "розумію"],
   ru: ["да", "ага", "угу", "ясно", "понятно", "хорошо", "ладно", "точно", "конечно", "окей", "ок", "аха", "ого", "супер", "понимаю", "ну"],
+  ar: ["نعم", "اجل", "ايوه", "ايوا", "اه", "اها", "طيب", "تمام", "حسنا", "ماشي", "صح", "صحيح", "بالضبط", "طبعا", "اكيد", "فهمت", "مفهوم", "اوكي", "اوك", "ممتاز", "رائع", "يا سلام", "ايه"],
 };
 // Lowercase, bracketed sound notes and punctuation out, then every run of one
-// letter down to one, so "Mmmm-hmm!" and "mm hmm" both read "m hm".
+// letter down to one, so "Mmmm-hmm!" and "mm hmm" both read "m hm". Arabic
+// loses its vowel marks and tatweel, and its alef and yeh variants become one.
 const fold = (s: string) => s.toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, " ")
+  .replace(/[\u0640\u064B-\u065F\u0670]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي")
   .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").replace(/(\p{L})\1+/gu, "$1").trim();
 const FOLDED = Object.fromEntries(Object.entries(BACKCHANNELS).map(([l, w]) => [l, [...new Set([...w, ...FILLERS].map(fold))]])) as Record<LanguageCode, string[]>;
 // Laughs and throat sounds as a transcriber spells them, after fold(): a laugh
@@ -137,7 +141,7 @@ const FOLDED = Object.fromEntries(Object.entries(BACKCHANNELS).map(([l, w]) => [
 // "hmph". Real words that Whisper makes of an "ahem" ("A ham", "hand") are left:
 // they voice as long as "stop" or "no" (480 ms against 416-512 ms, Silero v6),
 // so nothing tells them apart from a real one-word interruption.
-const SOUND = String.raw`[ae]?([hj][aeiouéè])\1+h?|(?:[ae]h){2,}|[hj]ah?|heh|lol|lmao|(?:rs){2,}|(?:h?c?kh?)+|[au]r?gh|[aeä]h[aeä]m|[aeä] h[eä]m|h[eä]m|[aeä]hm|ejem|hmp[hf]|h?m(?:h?m)*|pft?|tsk|[pw]hew|(?:ह[ािीेो]){2,}|[哈呵嘿嘻咳]|[あえ]?[はハへヘふフ]|(?:ゴホ)+|[하허히흐호크킥ㅋㅎ]|에헴|어흠|크흠`;
+const SOUND = String.raw`[ae]?([hj][aeiouéè])\1+h?|(?:[ae]h){2,}|[hj]ah?|heh|lol|lmao|(?:rs){2,}|(?:h?c?kh?)+|[au]r?gh|[aeä]h[aeä]m|[aeä] h[eä]m|h[eä]m|[aeä]hm|ejem|hmp[hf]|h?m(?:h?m)*|pft?|tsk|[pw]hew|(?:ह[ािीेो]){2,}|[哈呵嘿嘻咳]|[あえ]?[はハへヘふフ]|(?:ゴホ)+|[하허히흐호크킥ㅋㅎ]|에헴|어흠|크흠|[هم]`;
 const SOUND_WORD = new RegExp(`(?:${SOUND})(?= |$)`, "uy"), SOUND_ANY = new RegExp(SOUND, "uy");
 /** Nothing but backchannels, fillers, laughs and throat sounds, or no words at
  *  all. Chinese and Japanese write no spaces, so their entries may meet
@@ -163,6 +167,7 @@ export function isBackchannel(text: string, lang: LanguageCode): boolean {
 export const LISTENING: Record<LanguageCode, string[]> = {
   en: ["Mm-hmm.", "Yeah."], es: ["Ajá.", "Sí."], fr: ["Oui.", "D'accord."], de: ["Ja.", "Genau."], it: ["Sì.", "Certo."],
   pt: ["Uhum.", "Sim."], hi: ["हाँ।", "अच्छा।"], zh: ["嗯。", "对。"], ja: ["うん。", "なるほど。"], ko: ["네.", "음."], uk: ["Ага.", "Так."], ru: ["Ага.", "Да."],
+  ar: ["نعم.", "أجل."],
 };
 
 const ASKS = /^(?:what|why|how|when|where|who|whose|which|can|could|would|will|should|shall|do|does|did|is|are|am|was|were|have|has)\b/i;
@@ -170,7 +175,7 @@ const ASKS = /^(?:what|why|how|when|where|who|whose|which|can|could|would|will|s
  *  their last clause begins with a question word (the streaming engines write
  *  no question mark, and a turn held over pauses runs several clauses). */
 export function asksQuestion(text: string, lang: LanguageCode): boolean {
-  return /[?？]\s*$/.test(text) || (lang === "en" && ASKS.test(text.trim().split(/[.!?,;:]\s+/).pop()!));
+  return /[?？؟]\s*$/.test(text) || (lang === "en" && ASKS.test(text.trim().split(/[.!?,;:]\s+/).pop()!));
 }
 
 // Strip markdown so the voice never reads out "-", "*", "#", or "[p.18]" symbols,
@@ -221,9 +226,9 @@ export function speechPieces(said: string, lang = "en"): string[] {
 // "gamma." may still become "gamma.json". The Chinese and Japanese enders and
 // the Devanagari danda end one wherever they are: no space follows them there,
 // and they mean nothing else.
-const SENTENCE_END = /[.!?]+["')\]]*(?=\s)|[。！？．।॥]+["'”’」』）)\]]*|\n/g;
+const SENTENCE_END = /[.!?؟]+["')\]]*(?=\s)|[。！？．।॥]+["'”’」』）)\]]*|\n/g;
 // Where a sentence of unspaced text may be cut: after a clause mark.
-const CLAUSE_MARK = /[、，；：,;:。！？．]/;
+const CLAUSE_MARK = /[、，；：,;:。！？．،؛؟]/;
 // "Dr. Smith", "e.g. this", "U.S. law", "A. Lincoln": the dot belongs to the word.
 const ABBREVIATION = /(?:^|[\s(])(?:[a-z]|(?:[a-z]\.)+[a-z]|dr|mr|mrs|ms|prof|st|jr|sr|vs|etc|approx|fig|inc|ltd|corp|dept|aka|jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec|sra|srta|dra|mme|mlle|bzw|usw|ecc|ej|ex)\.$/i;
 // Abbreviations only before a number ("No. 5", "vol. 2"): elsewhere "no." ends

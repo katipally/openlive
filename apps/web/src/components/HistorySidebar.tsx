@@ -300,7 +300,7 @@ function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryCh
         className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-1.5 pl-2.5 text-left">
         {mark}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <Tooltip label={title} truncated><span className="truncate text-body font-medium text-foreground">{title}</span></Tooltip>
+          <Tooltip label={title} truncated><span dir="auto" className="truncate text-body font-medium text-foreground">{title}</span></Tooltip>
           <Tooltip label={cwd}><span className="truncate text-caption text-muted-foreground">{where}</span></Tooltip>
         </span>
       </button>

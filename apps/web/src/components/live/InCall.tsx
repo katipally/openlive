@@ -281,13 +281,13 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   const statusBusy = !!toolStatus || warming;
 
   if (pill) return (
-    <span className="min-w-0 max-w-[16.25rem] truncate text-label" aria-live="polite">
+    <span dir="auto" className="min-w-0 max-w-[16.25rem] truncate text-label" aria-live="polite">
       {words ?? <span className={cn(statusBusy ? "arc-shimmer font-medium" : "text-muted-foreground")}>{statusLabel}</span>}
     </span>
   );
   return (
     <>
-      <p className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
+      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
       <p className={cn("mt-1 text-label uppercase tracking-wide", statusBusy ? "arc-shimmer font-medium" : "text-faint")}>{statusLabel}</p>
     </>
   );

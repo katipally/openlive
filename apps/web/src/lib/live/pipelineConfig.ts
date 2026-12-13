@@ -76,6 +76,7 @@ export const CURATED_LANGUAGES: { code: LanguageCode; name: string; native: stri
   { code: "ko", name: "Korean", native: "한국어" },
   { code: "uk", name: "Ukrainian", native: "Українська" },
   { code: "ru", name: "Russian", native: "Русский" },
+  { code: "ar", name: "Arabic", native: "العربية" },
 ];
 
 // Defaults are tuned for modest devices; the bigger models are opt-in for machines
@@ -358,6 +359,8 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   ko: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
   uk: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
   ru: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
+  // The MOSS-TTS-Nano engine lands on another branch; until then no variant has this id.
+  ar: { stt: "nemotron-3.5-160ms-int8", tts: "moss-tts-nano" },
 };
 
 /** The in-browser voice that stands in for a failed native or cloned one in

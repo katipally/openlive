@@ -301,7 +301,7 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
     {
       id: "addressee-mpnet-multi-int8", type: "addressee", name: "Paraphrase Multilingual MPNet (int8)",
       url: "https://huggingface.co/Xenova/paraphrase-multilingual-mpnet-base-v2/resolve/e5d116277351513fd260955ece953ecddde7046e",
-      sizeBytes: 278_647_663 + 17_082_913 + 418, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"],
+      sizeBytes: 278_647_663 + 17_082_913 + 418, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"],
       license: "Apache-2.0", files: ["onnx/model_quantized.onnx", "tokenizer.json", "tokenizer_config.json"],
     },
   ]),
