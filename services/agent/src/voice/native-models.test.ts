@@ -138,12 +138,13 @@ describe("native engine catalog", () => {
     for (const [lang, speakers] of perLang) expect(speakers.size, lang).toBeLessThanOrEqual(lang === "en" ? 4 : 3);
   });
 
-  it("gives every TTS engine unique voices that resolve to a speaker id, a shipped wav or a style file", () => {
+  it("gives every TTS engine unique voices that resolve to a speaker id, a shipped wav, a style file, a Phonon voice file or a MOSS manifest name", () => {
     for (const e of m.NATIVE_ENGINES.filter((x) => x.kind === "tts")) {
       const ids = e.voices!.map((v) => v.id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const v of e.voices!) {
-        expect(v.sid !== undefined || (v.wav !== undefined && e.files.includes(v.wav)) || (m.onOrt(e) && e.files.includes(`voice_styles/${v.id}.json`))).toBe(true);
+        const phonon = PHONON_VOICES.find((p) => p.id === v.id);
+        expect(v.sid !== undefined || (v.wav !== undefined && e.files.includes(v.wav)) || e.type === "moss" || (e.type === "phonon" && !!phonon && e.files.includes(phonon.file)) || (m.onOrt(e) && e.files.includes(`voice_styles/${v.id}.json`))).toBe(true);
       }
     }
     expect(m.nativeEngine("kitten")!.voices!.map((v) => v.sid)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
