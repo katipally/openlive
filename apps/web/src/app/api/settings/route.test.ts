@@ -117,8 +117,10 @@ describe("wslDistro", () => {
 describe("agentHistory", () => {
   const read = async () => (await (await GET()).json()) as Record<string, string>;
 
-  it("is settled by the first read, and an install that already held settings keeps it on with the notice due", async () => {
-    expect(await read()).toMatchObject({ agentHistory: "on", agentHistoryNotice: "pending" });
+  it("is settled by the first call, so a fresh home written to by the tests above is a new install: off, no notice", async () => {
+    const got = await read();
+    expect(got.agentHistory).toBe("off");
+    expect(got.agentHistoryNotice).toBeUndefined();
   });
 
   it("saves the answer to the notice and the switch", async () => {
