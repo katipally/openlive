@@ -152,6 +152,7 @@ const ENGINE_COPY: Record<string, { title: string; desc: string }> = {
   piper: { title: "Piper", desc: "Small, clear voices, one language each." },
   "kokoro-native": { title: "Kokoro (CPU)", desc: "Kokoro on this machine's CPU, with voices in seven languages." },
   matcha: { title: "Matcha", desc: "A fast English voice from icefall." },
+  moss: { title: "MOSS-TTS-Nano", desc: "OpenMOSS's 100M voice-cloning model, streamed as it is generated: 7 voices in English and Chinese (~760 MB, CPU)." },
   v6: { title: "Silero VAD v6.2", desc: "Recommended. Better at quiet voices, noisy rooms and phone-quality audio." },
   v5: { title: "Silero VAD v5", desc: "The previous model, for hardware where v6.2 misbehaves." },
   "smart-turn": { title: "Smart-Turn v3", desc: "Listens for a finished thought, not just silence. About 250 ms a check, on the CPU." },

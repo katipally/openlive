@@ -37,10 +37,10 @@ const MODEL_FAMILIES = [
 ] as const;
 const LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"] as const;
 const STT_FAMILIES = ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"] as const;
-const TTS_FAMILIES = ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"] as const;
+const TTS_FAMILIES = ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "moss"] as const;
 const ENGINE_FAMILIES = [
   "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary",
-  "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee",
+  "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "moss", "voiceprint", "addressee",
 ] as const;
 const ACCEL_PROVIDERS = ["cpu", "coreml", "cuda", "directml", "webgpu"] as const;
 const FAILURE_CODES = [

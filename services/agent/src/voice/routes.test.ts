@@ -330,6 +330,16 @@ describe("POST /tts (native)", () => {
     } finally { ort.loads = true; }
   });
 
+  it("speaks MOSS-TTS-Nano only in the languages it has a voice for, with a voice of that language", async () => {
+    install("moss-tts-nano");
+    expect(await (await tts({ engine: "moss-tts-nano", text: "こんにちは。", lang: "ja" })).json()).toMatchObject({ error: "language-not-supported" });
+    expect((await tts({ engine: "moss-tts-nano", text: "Привет.", lang: "ar" })).status).toBe(400);
+    await (await tts({ engine: "moss-tts-nano", text: "你好。", voice: "Ava", lang: "zh" })).arrayBuffer();
+    const voice = speak.mock.calls.at(-1)![2] as { id: string; lang: string };
+    expect(voice.lang).toBe("zh"); // Ava speaks English: the first Chinese voice stands in
+    expect(voice.id).toBe("Junhao");
+  });
+
   it("leaves the cloned-voice path on the same route unchanged", async () => {
     const res = await tts({ text: "hi", profileId: "x" });
     expect(res.status).toBe(409);

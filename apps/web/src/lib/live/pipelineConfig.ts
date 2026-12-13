@@ -295,6 +295,9 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
     defaultVariant: "kokoro-multi-v1_0",
   },
   { id: "matcha", stage: "tts", name: "Matcha", native: true, note: "Apache 2.0", variants: one("matcha-en-ljspeech", EN), defaultVariant: "matcha-en-ljspeech" },
+  // The agent only (770 MB of weights). It clones a reference clip, so it speaks the languages it has a voice
+  // for (native-models.ts MOSS_VOICES), and those are what is listed here.
+  { id: "moss", stage: "tts", name: "MOSS-TTS-Nano", native: true, note: "Apache 2.0", variants: one("moss-tts-nano", langs("en zh")), defaultVariant: "moss-tts-nano" },
 ];
 
 const FAMILIES: Record<Stage, EngineFamilyInfo[]> = { stt: STT_FAMILIES, tts: TTS_FAMILIES };

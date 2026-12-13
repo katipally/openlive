@@ -6,6 +6,12 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Added
+- **MOSS-TTS-Nano, a native voice that clones a reference clip.** Pick it in Settings >
+  Speech engine for English or Chinese (7 voices). It runs on this computer's
+  CPU, streams as it generates, and downloads about 760 MB from Hugging Face on request.
+  It is Apache 2.0. Languages it has no voice for keep their other engines.
+
 ## [0.4.2] - 2026-11-21
 
 ### Added

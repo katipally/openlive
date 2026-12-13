@@ -192,6 +192,16 @@ describe("an onnxruntime-node engine (Supertonic)", () => {
     }
   });
 
+  it("keeps MOSS-TTS-Nano on CPU: its providers are CPU alone, so it is never benchmarked", async () => {
+    const e = install("moss-tts-nano");
+    await a.refreshDevice(async () => withOrt);
+    expect(a.accelStatus(e).providers).toEqual(["cpu"]);
+    expect(a.needsBench(e)).toBe(false);
+    a.setOverride(e, "coreml");
+    expect(a.accelFor(e).provider).toBe("cpu");
+    a.setOverride(e, "auto");
+  });
+
   it("measures again when onnxruntime-node changes, and only its engines do", async () => {
     const st = install("supertonic-3"), kitten = install("kitten-nano-int8");
     await a.refreshDevice(async () => withOrt);

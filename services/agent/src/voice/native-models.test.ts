@@ -63,7 +63,7 @@ describe("native engine catalog", () => {
   });
 
   it("groups variants into families of one kind", () => {
-    expect(m.NATIVE_FAMILIES.map((f) => f.id)).toEqual(["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee"]);
+    expect(m.NATIVE_FAMILIES.map((f) => f.id)).toEqual(["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "moss", "voiceprint", "addressee"]);
     // Supertonic is the browser's voice, run here; not a pick of its own.
     expect(m.NATIVE_FAMILIES.filter((f) => f.browser).map((f) => [f.id, f.browser])).toEqual([["supertonic", "supertonic"]]);
     for (const f of m.NATIVE_FAMILIES) {
@@ -166,6 +166,7 @@ describe("sherpaConfig", () => {
     expect(cfg("piper-zh_CN-xiao_ya-medium-int8").ruleFsts.split(",")).toHaveLength(3);
     expect(cfg("matcha-en-ljspeech").model.matcha.vocoder).toBe(join(dir("matcha-en-ljspeech"), "vocos-22khz-univ.onnx"));
     expect(cfg("supertonic-3")).toEqual({ dir: dir("supertonic-3"), provider: "cpu", numThreads: 2 });
+    expect(cfg("moss-tts-nano")).toEqual({ dir: dir("moss-tts-nano"), provider: "cpu", numThreads: 2 });
     expect(cfg("addressee-mpnet-multi-int8")).toEqual({ dir: dir("addressee-mpnet-multi-int8"), provider: "cpu", numThreads: 2 });
   });
 
@@ -258,6 +259,48 @@ describe("downloadEngine, file by file", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.endsWith("vocoder.onnx") ? new Response("", { status: 503 }) : new Response(new Uint8Array([1])))));
     await expect(m.downloadEngine(e(), () => {}, new AbortController().signal)).rejects.toThrow("HTTP 503");
     expect([m.engineDir(e().id), `${m.engineDir(e().id)}.part`].filter(existsSync)).toEqual([]);
+  });
+});
+
+describe("MOSS-TTS-Nano", () => {
+  const e = () => m.nativeEngine("moss-tts-nano")!;
+
+  it("runs on onnxruntime, and every file the runtime reads is one it downloads", async () => {
+    const { MOSS_FILES } = await import("@openlive/shared/speech/moss");
+    expect(m.onOrt(e())).toBe(true);
+    expect(e().files).toEqual(expect.arrayContaining(Object.values(MOSS_FILES)));
+    expect(e().files.filter((f) => f.endsWith(".onnx") || f.endsWith(".data")).length).toBe(9);
+    expect(new Set(e().files).size).toBe(e().files.length);
+  });
+
+  it("speaks the languages it has a voice for, and every voice is one the model's manifest knows or a clip the app ships", () => {
+    expect(e().languages).toEqual([...new Set(e().voices!.map((v) => v.lang))]);
+    expect(e().languages).toEqual(["en", "zh"]);
+    expect(e().voices).toHaveLength(7);
+    for (const v of e().voices!) {
+      expect(v.lang).toBeTruthy();
+      if (v.bundled) expect(existsSync(join(m.bundledVoicesDir(), v.bundled)), v.bundled).toBe(true);
+    }
+    for (const left of ["Trump", "Xiaoyu", "Soyo", "Saki", "Arisa"]) expect(e().voices!.map((v) => v.id)).not.toContain(left);
+  });
+
+  it("finds a bundled clip in services/agent/voices in dev and beside agent.mjs when packaged", () => {
+    expect(m.bundledVoicesDir()).toMatch(/services[\\/]agent[\\/]voices[\\/]$/);
+    expect(m.bundledVoicesDir("file:///app/resources/agent/agent.mjs")).toBe("/app/resources/agent/voices/");
+  });
+
+  it("takes the codec's files from the codec repo, both pinned, and the size is their sum", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return new Response(new Uint8Array([1])); }));
+    await m.downloadEngine(e(), () => {}, new AbortController().signal);
+    const tts = "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX/resolve/1a901c370ea95b087bb36ed0b6e227c51c9801ef";
+    const codec = "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae";
+    expect(urls).toEqual(e().files.map((f) => (f.startsWith("codec/") ? `${codec}/${f.slice(6)}` : `${tts}/${f}`)));
+    expect(urls).toContain(`${tts}/tokenizer.model`);
+    expect(urls).toContain(`${codec}/moss_audio_tokenizer_decode_step.onnx`);
+    expect(m.engineInstalled(e())).toBe(true);
+    expect(e().sizeBytes).toBe(762_406_695);
+    rmSync(m.engineDir(e().id), { recursive: true });
   });
 });
 
