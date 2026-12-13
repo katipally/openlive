@@ -13,9 +13,9 @@ const BYTE = 6;
 const BPE = 2;
 
 // The library's nmt_nfkc rules, before NFKC: these control and format characters are dropped, these
-// become a space, everything else (U+0080-008E, U+0090-009E, U+200D) is left alone (measured against it).
+// become a space (a literal ▁ too, as the library reads it), everything else (U+0080-008E, U+0090-009E, U+200D) is left alone (measured against it).
 const CONTROLS = /[\u0001-\u0008\u000b\u000e-\u001f\u007f\u008f\u009f]/g;
-const SPACED = /[\t\n\f\r\u200b\u200c\u200e\u200f\ufffd]/g;
+const SPACED = /[\t\n\f\r\u200b\u200c\u200e\u200f\u2581\ufffd]/g;
 
 /** The fields of one protobuf message: varints as numbers, anything else as its bytes. */
 function* fields(b: Uint8Array): Generator<[field: number, value: number | Uint8Array]> {

@@ -253,8 +253,9 @@ export class Moss {
       files.json(MOSS_FILES.meta) as Promise<Meta>, files.json(MOSS_FILES.manifest) as Promise<Manifest>,
       files.json(MOSS_FILES.codecMeta) as Promise<CodecMeta>, files.bytes(MOSS_FILES.tokenizer),
     ]);
-    const session = async (file: string) => ort.InferenceSession.create(await files.model(file), options);
-    const prefill = await session(meta.files.prefill);
+    const session = async (file: string, extra?: object) => ort.InferenceSession.create(await files.model(file), { ...options, ...extra });
+    // decode_step prepacks its own copy of the weights prefill shares; prefill's wide matmuls don't need one (-400 MB, same CPU)
+    const prefill = await session(meta.files.prefill, { extra: { session: { disable_prepacking: "1" } } });
     const decode = await session(meta.files.decode_step);
     const frame = await session(meta.files.local_fixed_sampled_frame);
     const codec = new CodecStream(ort, await session(`codec/${codecMeta.files.decode_step}`), codecMeta);

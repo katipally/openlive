@@ -25,7 +25,7 @@ test("reads whitespace and width variants as the library's NFKC does", () => {
 test("drops the control characters the library's nmt_nfkc drops and spaces the ones it spaces", () => {
   const want = sp.encode("hello hello");
   for (const c of ["\u0001", "\u0008", "\u000b", "\u000e", "\u001f", "\u007f", "\u008f", "\u009f"]) expect(sp.encode(`hel${c}lo hello`), c.charCodeAt(0).toString(16)).toEqual(want);
-  for (const c of ["\u200b", "\u200c", "\u200e", "\u200f", "\ufffd", "\t", "\n", "\f", "\r"]) expect(sp.encode(`hello${c}hello`), c.charCodeAt(0).toString(16)).toEqual(want);
+  for (const c of ["\u200b", "\u200c", "\u200e", "\u200f", "\u2581", "\ufffd", "\t", "\n", "\f", "\r"]) expect(sp.encode(`hello${c}hello`), c.charCodeAt(0).toString(16)).toEqual(want);
   expect(sp.encode("zero\u200bwidth")).toEqual(sp.encode("zero width"));
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fitSilence, limitPeak, pcmBytes, pcmFromBytes, splitAtPauses, SAMPLE_RATE } from "./pcm.js";
+import { fitSilence, limitPeak, pcmBytes, pcmFromBytes, splitAtPauses, wavMono, SAMPLE_RATE } from "./pcm.js";
 
 describe("pcmFromBytes / pcmBytes", () => {
   it("round-trips samples", () => {
@@ -93,5 +93,36 @@ describe("fitSilence", () => {
 
   it("returns nothing for all silence", () => {
     expect(fitSilence(new Float32Array(hiss(500)), 1000, 0.05, 0.1).length).toBe(0);
+  });
+});
+
+describe("wavMono", () => {
+  const wav = (tag: number, bits: number, channels: number, body: Uint8Array, extra: Uint8Array = new Uint8Array(0)) => {
+    const out = new Uint8Array(12 + 24 + extra.length + 8 + body.length), v = new DataView(out.buffer);
+    out.set(Buffer.from("RIFF")); v.setUint32(4, out.length - 8, true); out.set(Buffer.from("WAVE"), 8);
+    out.set(Buffer.from("fmt "), 12); v.setUint32(16, 16, true); v.setUint16(20, tag, true); v.setUint16(22, channels, true);
+    v.setUint32(24, 24_000, true); v.setUint32(28, 24_000 * channels * bits / 8, true); v.setUint16(32, channels * bits / 8, true); v.setUint16(34, bits, true);
+    out.set(extra, 36); out.set(Buffer.from("data"), 36 + extra.length); v.setUint32(40 + extra.length, body.length, true); out.set(body, 44 + extra.length);
+    return out;
+  };
+  const i16 = (...x: number[]) => new Uint8Array(Int16Array.from(x).buffer);
+
+  it("averages the channels, so a voice only on the right is kept", () => {
+    const clip = wavMono(wav(1, 16, 2, i16(0, 16384, 0, -16384, 0, 8192)))!;
+    expect(clip.sampleRate).toBe(24_000);
+    expect(Array.from(clip.samples)).toEqual([0.25, -0.25, 0.125]);
+  });
+
+  it("reads 24-bit and float32 samples, and steps over a chunk before the data", () => {
+    const pad = Uint8Array.from([...Buffer.from("LIST"), 3, 0, 0, 0, 1, 2, 3, 0]);
+    const i24 = Uint8Array.from([0x00, 0x00, 0x40, 0x00, 0x00, 0xc0]); // 0.5, -0.5
+    expect(Array.from(wavMono(wav(1, 24, 2, i24, pad))!.samples)).toEqual([0]);
+    expect(Array.from(wavMono(wav(3, 32, 2, new Uint8Array(new Float32Array([1, 0.5]).buffer)))!.samples)).toEqual([0.75]);
+  });
+
+  it("leaves mono, other encodings and non-WAV bytes to the caller", () => {
+    expect(wavMono(wav(1, 16, 1, i16(1, 2)))).toBeNull();
+    expect(wavMono(wav(1, 8, 2, new Uint8Array(4)))).toBeNull();
+    expect(wavMono(new Uint8Array(64))).toBeNull();
   });
 });

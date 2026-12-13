@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { parentPort } from "node:worker_threads";
-import { SAMPLE_RATE, fitSilence, limitPeak, splitAtPauses } from "./pcm.js";
+import { SAMPLE_RATE, fitSilence, limitPeak, splitAtPauses, wavMono } from "./pcm.js";
 import type { ModelType } from "./native-models.js";
 import type { Provider } from "./device.js";
 import { Supertonic, type Ort } from "@openlive/shared/speech/supertonic";
@@ -86,7 +86,8 @@ const MIN_CHARS_PER_SEC: Record<string, number> = { pocket: 8, kitten: 5 };
 // Model types that reach full scale (pcm.ts limitPeak). Measured 2026-09-24:
 // kitten peaks at 1.08, piper es_ES-davefx at 0.994; kokoro, pocket and the
 // other Piper voices stay under 0.84. Matcha clipped on 2 of the 14
-// tools/voice-regress replies (measured 2026-09-25).
+// tools/voice-regress replies (measured 2026-09-25). MOSS-TTS-Nano peaks at
+// 1.09-1.33 on Chinese (measured 2026-12-13) and is limited in its own branch.
 const PEAK_LIMITED = new Set<ModelType>(["kitten", "vits", "matcha"]);
 // Seconds of silence kept before and after each sentence of these model
 // types. Rendered apart, a Piper sentence ends with next to no silence or with
@@ -178,7 +179,7 @@ async function phonon({ dir, provider, numThreads }: { dir: string; provider: Pr
 function moss({ dir, provider, numThreads }: { dir: string; provider: Provider; numThreads: number }): Promise<Moss> {
   const ort = createRequire(import.meta.url)("onnxruntime-node") as MossOrt;
   return Moss.load(ort, { json: async (f) => JSON.parse(await readFile(join(dir, f), "utf8")), bytes: async (f) => new Uint8Array(await readFile(join(dir, f))), model: async (f) => join(dir, f) },
-    { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3 });
+    { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3, enableCpuMemArena: false, enableMemPattern: false });
 }
 
 /** The voice of a reference clip: its codes from the engine dir's cache while the clip is unchanged,
@@ -189,7 +190,7 @@ async function mossClip(m: Moss, wav: string, cache: string): Promise<MossVoice>
     const hit = JSON.parse(await readFile(cache, "utf8")) as { stamp: string; frames: number; codes: number[] };
     if (hit.stamp === stamp) return { frames: hit.frames, codes: Int32Array.from(hit.codes) };
   } catch { /* none yet, or unreadable: encode afresh */ }
-  const clip = sherpa.readWave(wav, false);
+  const clip = wavMono(await readFile(wav)) ?? sherpa.readWave(wav, false);
   const voice = await m.encodeVoice(clip.samples, clip.sampleRate);
   await mkdir(dirname(cache), { recursive: true }).then(() => writeFile(cache, JSON.stringify({ stamp, frames: voice.frames, codes: [...voice.codes] }))).catch(() => {});
   return voice;
@@ -384,7 +385,7 @@ async function speak(req: Extract<WorkerRequest, { op: "tts" }>): Promise<void> 
       const m = l.handle as Moss;
       const voice = await mossVoice(m, req);
       post({ id: req.id, type: "start", sampleRate: m.sampleRate });
-      await m.speak(req.text, voice, (pcm) => post({ id: req.id, type: "chunk", samples: pcm }, [pcm.buffer as ArrayBuffer]), () => cancelled.has(req.id));
+      await m.speak(req.text, voice, (pcm) => post({ id: req.id, type: "chunk", samples: limitPeak(pcm) }, [pcm.buffer as ArrayBuffer]), () => cancelled.has(req.id));
       return;
     }
     const tts = l.handle as Tts;

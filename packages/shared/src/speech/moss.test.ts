@@ -99,6 +99,7 @@ function rig(opts: { frames?: number; max?: number; random?: () => number } = {}
   const log = { prefill: [] as Feeds[], decode: [] as Feeds[], frame: [] as Array<{ feeds: Feeds; seen: number[] }>, codec: [] as Feeds[], encode: [] as Feeds[], prefillOut: [] as Outs[], decodeOut: [] as Outs[], codecOut: [] as Outs[] };
   const out = (type: string, data: any, dims: number[]) => { const t = new T(type, data, dims); made.push(t); return t; };
   let left = 0, created = 0;
+  const options: Record<string, object | undefined> = {};
   const sessions: Record<string, { run(f: Feeds): Promise<Feeds> }> = {
     "p.onnx": { async run(f) {
       log.prefill.push(f); left = opts.frames ?? 3;
@@ -134,10 +135,10 @@ function rig(opts: { frames?: number; max?: number; random?: () => number } = {}
       return { audio_codes: out("int64", BigInt64Array.from([5, 6, 7, 8, 9, 10, 11, 12, 13, 14], BigInt), [1, 5, 2]), audio_code_lengths: out("int32", Int32Array.of(3), [1]) };
     } },
   };
-  const ort = { Tensor: T, InferenceSession: { create: async (model: string) => { created++; return sessions[model]!; } } } as unknown as MossOrt;
+  const ort = { Tensor: T, InferenceSession: { create: async (model: string, o?: object) => { created++; options[model] = o; return sessions[model]!; } } } as unknown as MossOrt;
   const json: Record<string, unknown> = { [MOSS_FILES.meta]: meta, [MOSS_FILES.manifest]: { ...manifest, generation_defaults: { max_new_frames: opts.max ?? 5 } }, [MOSS_FILES.codecMeta]: codecMeta };
   const files = { json: async (f: string) => json[f], bytes: async () => tokenizer, model: async (f: string) => f };
-  return { made, log, created: () => created, load: () => Moss.load(ort, files, {}, opts.random) };
+  return { made, log, options, created: () => created, load: () => Moss.load(ort, files, { threads: 2 }, opts.random) };
 }
 
 describe("Moss", () => {
@@ -149,6 +150,13 @@ describe("Moss", () => {
     await moss.encodeVoice(new Float32Array(800), 8000);
     await moss.encodeVoice(new Float32Array(800), 8000);
     expect(r.created()).toBe(5);
+  });
+
+  test("turns weight prepacking off for prefill alone, which decode_step prepacks its own copy of", async () => {
+    const r = rig();
+    await r.load();
+    expect(r.options["p.onnx"]).toEqual({ threads: 2, extra: { session: { disable_prepacking: "1" } } });
+    for (const f of ["d.onnx", "f.onnx", "codec/dec.onnx"]) expect(r.options[f]).toEqual({ threads: 2 });
   });
 
   test("prompts with the voice's codes between the text rows, then one decode_step per frame, and stops where the graph says", async () => {

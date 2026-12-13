@@ -36,6 +36,38 @@ export function splitAtPauses(samples: Float32Array): Float32Array[] {
   return out;
 }
 
+/** A multichannel WAV (16-bit or 24-bit PCM, or float32) as its channels averaged, or null for
+ *  anything else, mono included: sherpa's readWave keeps only the left channel of a stereo clip,
+ *  which loses a voice recorded on the right. O(samples). */
+export function wavMono(bytes: Uint8Array): { samples: Float32Array; sampleRate: number } | null {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength < 12 || v.getUint32(0) !== 0x52494646 || v.getUint32(8) !== 0x57415645) return null; // RIFF....WAVE
+  let fmt: { tag: number; channels: number; rate: number; bits: number } | undefined;
+  for (let at = 12; at + 8 <= bytes.byteLength;) {
+    const id = v.getUint32(at), size = v.getUint32(at + 4, true), body = at + 8;
+    if (id === 0x666d7420 && size >= 16) { // "fmt "
+      const tag = v.getUint16(body, true);
+      fmt = { tag: tag === 0xfffe && size >= 26 ? v.getUint16(body + 24, true) : tag, channels: v.getUint16(body + 2, true), rate: v.getUint32(body + 4, true), bits: v.getUint16(body + 14, true) };
+    } else if (id === 0x64617461 && fmt) { // "data"
+      const { tag, channels, rate, bits } = fmt, width = bits / 8;
+      const read = tag === 3 && bits === 32 ? (o: number) => v.getFloat32(o, true)
+        : tag === 1 && bits === 16 ? (o: number) => v.getInt16(o, true) / 32768
+        : tag === 1 && bits === 24 ? (o: number) => (v.getInt16(o + 1, true) * 256 + v.getUint8(o)) / 8388608 : null;
+      if (channels < 2 || !read) return null;
+      const frames = Math.floor(Math.min(size, bytes.byteLength - body) / (width * channels));
+      const samples = new Float32Array(frames);
+      for (let i = 0; i < frames; i++) {
+        let sum = 0;
+        for (let c = 0; c < channels; c++) sum += read(body + (i * channels + c) * width);
+        samples[i] = sum / channels;
+      }
+      return { samples, sampleRate: rate };
+    }
+    at = body + size + (size & 1);
+  }
+  return null;
+}
+
 // Measured 2026-09-24 over 64 kitten sentences (8 voices): peaks reach 1.08
 // (median 0.77), so it clips; pocket stays under 0.92. A streamed chunk cannot
 // know the peak of the chunks still to come, so an over-loud chunk is scaled down
