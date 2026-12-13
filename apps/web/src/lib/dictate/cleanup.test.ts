@@ -34,11 +34,13 @@ describe("cleanup, all rules on", () => {
     expect(cleanup("我今天要去商店买东西", ALL, "zh")).toBe("我今天要去商店买东西。");
     expect(cleanup("मैं कल दफ्तर आऊंगा", ALL, "hi")).toBe("मैं कल दफ्तर आऊंगा।");
     expect(cleanup("명일 회의는 오후 세 시입니다", ALL, "ko")).toBe("명일 회의는 오후 세 시입니다.");
+    expect(cleanup("سألتقي بك في المكتب غدا صباحا", ALL, "ar")).toBe("سألتقي بك في المكتب غدا صباحا.");
   });
 
   it("never doubles a sentence end, and leaves a short one or a switched-off rule alone", () => {
     expect(cleanup("¿qué tal estás?", ALL, "es")).toBe("¿Qué tal estás?");
     expect(cleanup("明日は会議があります。", ALL, "ja")).toBe("明日は会議があります。");
+    expect(cleanup("ما رأيك في هذه الفكرة الجديدة؟", ALL, "ar")).toBe("ما رأيك في هذه الفكرة الجديدة؟");
     expect(cleanup("hola", ALL, "es")).toBe("Hola");
     expect(cleanup(" ciao a tutti voi ", NONE, "it")).toBe("ciao a tutti voi");
     expect(cleanup("   ", ALL, "pt")).toBe("");

@@ -19,7 +19,7 @@ export function ModalVoiceInput({ hint = "Say your answer…" }: { hint?: string
     <div className={cn("flex items-center gap-2 rounded-lg border bg-surface px-2.5 py-2 text-label transition",
       live ? "border-accent/60" : "border-border")} aria-live="polite">
       <Mic className={cn("size-3.5 shrink-0", live ? "text-accent" : "text-faint")} />
-      <span className={cn("min-w-0 flex-1 truncate", heard ? "text-foreground" : "text-faint",
+      <span dir="auto" className={cn("min-w-0 flex-1 truncate", heard ? "text-foreground" : "text-faint",
         live && "arc-shimmer")}>
         {heard || (pttActive ? "Listening. Release to answer" : hint)}
       </span>

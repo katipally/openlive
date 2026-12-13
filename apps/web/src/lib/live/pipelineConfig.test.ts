@@ -13,6 +13,8 @@ import { useVoicePrefs } from "../prefs.ts";
 
 /** The defaults with restricted-license models allowed, for tests that pick one. */
 const OPEN: PipelineConfig = { ...DEFAULT_PIPELINE_CONFIG, allowRestricted: true };
+// Languages whose voice engine is not in the catalog yet: Arabic waits for MOSS-TTS-Nano.
+const NO_VOICE_YET = new Set<string>(["ar"]);
 
 test("empty / garbage input → defaults", () => {
   assert.deepEqual(mergePipelineConfig({}), DEFAULT_PIPELINE_CONFIG);
@@ -195,7 +197,10 @@ test("languageSupport: by config, by variant, by family", () => {
 
 test("every curated language has a recommended STT and TTS engine that speaks it", () => {
   for (const lang of LANGUAGE_CODES) {
-    for (const stage of ["stt", "tts"] as const) assert.equal(languageSupport(LANGUAGE_DEFAULTS[lang][stage], lang), true, `${lang} ${stage}`);
+    for (const stage of ["stt", "tts"] as const) {
+      if (NO_VOICE_YET.has(lang) && stage === "tts") continue;
+      assert.equal(languageSupport(LANGUAGE_DEFAULTS[lang][stage], lang), true, `${lang} ${stage}`);
+    }
   }
   assert.equal(browserTtsFallback("en"), "kokoro");
   assert.equal(browserTtsFallback("ko"), "supertonic");
@@ -215,6 +220,7 @@ test("pickCompatible: from the defaults, every curated language", () => {
     zh: "kokoro-multi-v1_0", ja: "supertonic", ko: "supertonic", uk: "supertonic", ru: "supertonic",
   };
   for (const lang of LANGUAGE_CODES) {
+    if (NO_VOICE_YET.has(lang)) continue;
     const { cfg, changes, unsupported } = pickCompatible(DEFAULT_PIPELINE_CONFIG, lang);
     assert.equal(cfg.language, lang);
     assert.equal(cfg.stt.variant, "whisper", lang); // Whisper's multilingual build speaks them all
@@ -223,6 +229,20 @@ test("pickCompatible: from the defaults, every curated language", () => {
     assert.deepEqual(changes.map((c) => c.stage), lang === "en" ? [] : ["tts"], lang);
     assert.deepEqual(languageSupport(cfg, lang), { stt: true, tts: true }, lang);
   }
+});
+
+test("pickCompatible: Arabic has a transcriber everywhere and no voice yet, so the voice stays and the stage is named", () => {
+  const web = pickCompatible(DEFAULT_PIPELINE_CONFIG, "ar");
+  assert.equal(web.cfg.language, "ar");
+  assert.equal(web.cfg.stt.variant, "whisper");
+  assert.equal(web.cfg.tts.variant, DEFAULT_PIPELINE_CONFIG.tts.variant);
+  assert.deepEqual(web.unsupported, ["tts"]);
+  assert.deepEqual(web.changes, []);
+  const native = pickCompatible(chooseVariant(chooseVariant(OPEN, "stt", "parakeet-0.6b-v2-int8"), "tts", "pocket-int8"), "ar");
+  assert.equal(native.cfg.stt.variant, "nemotron-3.5-160ms-int8");
+  assert.deepEqual(native.unsupported, ["tts"]);
+  assert.equal(languageSupport("nemotron-3.5", "ar"), true);
+  assert.equal(languageSupport("whisper", "ar"), true);
 });
 
 test("pickCompatible: from native engines, every curated language, with and without the agent's catalog", () => {
@@ -236,6 +256,7 @@ test("pickCompatible: from native engines, every curated language, with and with
     uk: ["parakeet-0.6b-v3-int8", "supertonic"], ru: ["parakeet-0.6b-v3-int8", "supertonic"],
   };
   for (const lang of LANGUAGE_CODES) {
+    if (NO_VOICE_YET.has(lang)) continue;
     const { cfg } = pickCompatible(native, lang);
     assert.deepEqual([cfg.stt.variant, cfg.tts.variant], offline[lang], lang);
   }

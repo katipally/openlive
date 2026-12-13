@@ -56,14 +56,14 @@ export const TimelineItem = memo(function TimelineItem({ item, ...ctx }: { item:
       return (
         <div className="ol-cv group/item flex items-end justify-end gap-2">
           <When at={item.at} />
-          <p className="ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md bg-accent-soft px-3 py-1.5 text-body text-foreground">{item.text}</p>
+          <p dir="auto" className="ol-selectable max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-md bg-accent-soft px-3 py-1.5 text-body text-foreground">{item.text}</p>
         </div>
       );
     case "reply": {
       const how = item.spoken ? "Said out loud" : "Shown, not spoken";
       return (
         <div className="ol-cv group/item flex flex-col gap-1">
-          <p className="ol-selectable whitespace-pre-wrap break-words text-body text-foreground">{item.text}</p>
+          <p dir="auto" className="ol-selectable whitespace-pre-wrap break-words text-body text-foreground">{item.text}</p>
           <span className="flex items-center gap-2">
             <Tooltip label={how}>
               <span tabIndex={0} role="img" aria-label={how} className="grid text-faint">

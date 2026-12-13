@@ -58,6 +58,7 @@ test("the call's prompt gains one language line outside English, and stays byte-
   expect(withLanguage("PROMPT", "ko")).toBe("PROMPT\n\n---\nAlways reply in Korean.");
   expect(withLanguage("PROMPT", "uk")).toBe("PROMPT\n\n---\nAlways reply in Ukrainian.");
   expect(withLanguage("PROMPT", "ru")).toBe("PROMPT\n\n---\nAlways reply in Russian.");
+  expect(withLanguage("PROMPT", "ar")).toBe("PROMPT\n\n---\nAlways reply in Arabic.");
 });
 
 test("a turn that spends its tool budget still ends in a spoken reply, with every call answered", async () => {

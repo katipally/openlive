@@ -328,6 +328,20 @@ test("SentenceChunker: the Devanagari danda ends a sentence", () => {
   assert.ok(out.length >= 2 && out.every((s) => s.endsWith("।")), JSON.stringify(out));
 });
 
+test("SentenceChunker: the Arabic question mark ends a sentence", () => {
+  const ar = "هل فحصت الملف وأصلحت خطأ صفحة تسجيل الدخول؟ نعم، أصلحته وجربته مرة أخرى. هل تريد المحاولة الآن؟";
+  const out = chunkedIn("ar", ar, 5);
+  assert.equal(out.join(" "), ar);
+  assert.ok(out.length >= 2 && out[0]!.endsWith("؟"), JSON.stringify(out));
+});
+
+test("SentenceChunker: an Arabic question mark at the end of the buffer waits for what follows", () => {
+  const c = new SentenceChunker();
+  assert.deepEqual(c.push("هل فحصت الملف وأصلحت خطأ صفحة تسجيل الدخول؟", "ar"), []);
+  const out = c.push(" نعم", "ar");
+  assert.ok(out.length === 1 && out[0]!.endsWith("؟"), JSON.stringify(out));
+});
+
 test("SentenceChunker: an unspaced reply with no punctuation still never builds a chunk over the cap", () => {
   const zh = "我".repeat(500);
   const out = chunkedIn("zh", zh, 7);
@@ -353,6 +367,8 @@ test("endsMidThought: the English word list applies only to English", () => {
   assert.equal(endsMidThought("明日は、", "ja"), true);
   assert.equal(endsMidThought("我想去...", "zh"), true);
   assert.equal(endsMidThought("明日は晴れです。", "ja"), false);
+  assert.equal(endsMidThought("أريد أن أذهب،", "ar"), true);
+  assert.equal(endsMidThought("هل هذا صحيح؟", "ar"), false);
 });
 
 test("toSpeech: outside English the dot is said in the language", () => {
@@ -377,6 +393,7 @@ test("estimateSpeechMs: a language's own rate, the engine's in English", () => {
   assert.equal(estimateSpeechMs("x".repeat(14), "piper", 2, "ja"), 1000);
   assert.equal(estimateSpeechMs("x".repeat(32), "pocket", 1, "es"), 2000); // Spanish speaks at English's pace
   assert.equal(estimateSpeechMs("x".repeat(30), "kitten", 1, "en"), 3000);
+  assert.equal(estimateSpeechMs("x".repeat(12), "piper", 1, "ar"), 1000);
 });
 
 test("captionWindow: the last words heard, five English words or about twelve characters wide", () => {
@@ -401,12 +418,14 @@ test("isBackchannel: acknowledgements, fillers and no words at all, in every lan
     ["es", "Sí, sí, vale."], ["es", "Ajá, claro"], ["fr", "Ouais, d'accord."], ["fr", "Oui oui, c'est ça"], ["de", "Ja ja, genau."], ["de", "Alles klar, mhm"],
     ["it", "Sì, sì, va bene."], ["pt", "Uhum, tá bom."], ["hi", "हाँ हाँ, ठीक है।"], ["hi", "accha, theek hai"],
     ["zh", "嗯嗯，对对对。"], ["zh", "好的好的"], ["ja", "うんうん、なるほど。"], ["ja", "はい、そうですね"], ["ko", "네 네, 맞아요."], ["ko", "아 그렇구나"],
+    ["ar", "نعم، نعم، طيب."], ["ar", "أجل، فهمت"], ["ar", "حسنًا"], ["ar", "أيوه، إيه"], ["ar", "هههه"], ["ar", "مممم"],
   ];
   for (const [lang, t] of yes) assert.equal(isBackchannel(t, lang as never), true, `${lang}: ${t}`);
   const no: [string, string][] = [
     ["en", "mm-hmm wait stop"], ["en", "no"], ["en", "yeah but the other one"], ["en", "okay stop"], ["en", "right now"], ["en", "I see it"],
     ["es", "sí, pero espera"], ["fr", "non"], ["de", "ja, aber warte"], ["it", "no, aspetta"], ["pt", "não"], ["hi", "रुको"],
     ["zh", "对不对"], ["zh", "等一下"], ["ja", "ちょっと待って"], ["ja", "そうじゃない"], ["ko", "잠깐만요"],
+    ["ar", "لا"], ["ar", "نعم لكن انتظر"],
   ];
   for (const [lang, t] of no) assert.equal(isBackchannel(t, lang as never), false, `${lang}: ${t}`);
 });
@@ -435,6 +454,7 @@ test("a question is heard by its mark, or in English by the first word of its la
   assert.ok(asksQuestion("So I was thinking about a walk. Maybe the weather tomorrow, what will it be like", "en"));
   assert.ok(asksQuestion("¿Qué piensas?", "es"));
   assert.ok(asksQuestion("你觉得呢？", "zh"));
+  assert.ok(asksQuestion("ما رأيك؟", "ar"));
   assert.ok(!asksQuestion("so I went to the store and", "en"));
   assert.ok(!asksQuestion("Whatever you say", "en"));
 });

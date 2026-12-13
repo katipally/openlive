@@ -832,7 +832,7 @@ The Values cells link here for the long lists.
 
 ### Languages
 
-`en`, `es`, `fr`, `de`, `it`, `pt`, `hi`, `zh`, `ja`, `ko`, `uk`, `ru`
+`en`, `es`, `fr`, `de`, `it`, `pt`, `hi`, `zh`, `ja`, `ko`, `uk`, `ru`, `ar`
 
 ### Speech-to-text families
 

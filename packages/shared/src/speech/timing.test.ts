@@ -27,6 +27,7 @@ test("spokenWords: a number weighs what it takes to say, and belongs to the word
   const zh = spoken("我有3只猫。", "zh"); // 我有三只猫。
   expect(zh.map((x) => x.unit)).toEqual([0, 1, 2, 3, 4]);
   expect(zh.at(-1)!.pause).toBe(true);
+  expect(spoken("نعم، أفهم؟", "ar").map((x) => x.pause)).toEqual([true, true]);
 });
 
 test("paceWords: onsets by weight over the length, evenly when nothing weighs", () => {

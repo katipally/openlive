@@ -33,6 +33,12 @@ Releases before 0.1.9 predate this file — see the
   stays as it is. If you never picked one, you move to Phonon too (Kokoro speaks until it
   downloads), and Settings > Speech engine offers Phonon once to English users on Kokoro. On a
   computer that cannot run it, Kokoro stays the voice.
+### Added
+- **Arabic speech recognition.** Pick Arabic in Settings > Voice and OpenLive hears you with
+  Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
+  in the transcript, Flow, history titles, dictate and the message box, and the Arabic
+  question mark and comma now pace and split spoken sentences. Until the MOSS-TTS-Nano voice
+  is installed, replies show as text and OpenLive says no voice is ready. (#66)
 
 ## [0.4.2] - 2026-11-21
 

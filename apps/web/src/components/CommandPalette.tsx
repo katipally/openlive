@@ -175,7 +175,7 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
         className={cn(sidePanel(true), "max-h-full w-full max-w-[40rem] origin-top overflow-hidden")}>
         <label className="flex shrink-0 items-center gap-2.5 border-b border-border px-4">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <input data-autofocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onInputKey}
+          <input data-autofocus dir="auto" value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onInputKey}
             role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
             aria-activedescendant={current ? optionId(current) : undefined} aria-label="Search commands"
             placeholder="Type a command or search…" autoComplete="off" spellCheck={false}

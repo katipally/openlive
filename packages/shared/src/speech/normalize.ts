@@ -19,6 +19,7 @@ import * as ja from "n2words/ja";
 import * as ko from "n2words/ko";
 import * as uk from "n2words/uk";
 import * as ru from "n2words/ru";
+import * as ar from "n2words/ar";
 import type { Lexicon } from "./lexicon";
 
 // pt-BR and zh type their currency option as their own codes; money() checks
@@ -137,6 +138,12 @@ add({
     const noun = (x: number, [one, few, many]: [string, string, string]) => { const d = x % 10; return x % 100 > 10 && x % 100 < 15 ? many : d === 1 ? one : d > 1 && d < 5 ? few : many; };
     return `${card(this, String(h))} ${noun(h, ["час", "часа", "часов"])}${m ? ` ${this.n.toCardinal(String(m), { gender: "feminine" })} ${noun(m, ["минута", "минуты", "минут"])}` : ""}`;
   },
+});
+add({
+  code: "ar", locale: "ar-u-nu-latn", n: ar as N2W, point: "فاصلة", vsep: "نقطة", dot: "نقطة", at: "آت", and: "و", plus: "زائد", minus: "ناقص",
+  times: "ضرب", by: "في", fold: (n) => `${n} مرات`, equals: "يساوي", to: "إلى", about: "حوالي", version: "إصدار", dash: "شرطة", more: "أكثر من", less: "أقل من",
+  number: (n) => `رقم ${n}`, percent: (n) => `${n} بالمئة`,
+  time(h, m) { return `الساعة ${card(this, String(h))}${m ? ` و${card(this, String(m))} دقيقة` : ""}`; },
 });
 const DECIMAL = new Map(Object.values(LANGS).map((l) => [l.code, new Intl.NumberFormat(l.locale).formatToParts(1.5).find((p) => p.type === "decimal")!.value]));
 
@@ -337,10 +344,10 @@ const EN_FRACTIONS: Record<string, string> = { "1/2": "one half", "1/3": "one th
 // Table and list furniture: column bars, rules (|---|, ===), box drawing, bullets.
 const FURNITURE = String.raw`[|¦｜│┃║\u2500-\u257F•▪◦‣●■▶►]|(?<![\p{L}\d]):?[-=_*]{3,}:?(?![\p{L}\d])|(?<!\S)·(?!\S)`;
 const FURNITURE_RUN = new RegExp(String.raw`(?:\s*(?:${FURNITURE}))+\s*`, "gu");
-const STOP = /[,.;:!?，。、；：！？।]/u;
+const STOP = /[,.;:!?，。、；：！？।،؛؟]/u;
 
 const PLACEHOLDER = 0xe000, PLACEHOLDERS = 0x1900; // the BMP private use area
-const WIDE_DIGITS = /[０-９०-९]/g;
+const WIDE_DIGITS = /[０-９०-९٠-٩]/g;
 
 /**
  * `text` as a voice should say it in `lang` (ISO 639-1; unknown codes read as
@@ -386,7 +393,7 @@ export function normalizeAligned(text: string, langCode: string, lexicon?: Lexic
   const n = (tok: string) => readNum(L, tok);
   const num = (tok: string) => parseNum(tok, L.code) ?? { int: tok.replace(/\D/g, ""), grouped: false };
 
-  r(WIDE_DIGITS, (c) => String((c.charCodeAt(0) - (c >= "０" ? 0xff10 : 0x0966)) % 10));
+  r(WIDE_DIGITS, (c) => { const cp = c.charCodeAt(0); return String(cp - (cp >= 0xff10 ? 0xff10 : cp >= 0x0966 ? 0x0966 : 0x0660)); });
   r(/(\d)️?⃣/g, (_, d) => d); // keycap digits
   r(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}‍️]/gu, () => " ");
   // Furniture between words is a pause; at an edge or beside punctuation, nothing.

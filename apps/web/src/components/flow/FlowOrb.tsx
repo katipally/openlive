@@ -337,7 +337,7 @@ export function FlowOrb() {
       {shown && s.aside && !asking && !captioned && (
         <div data-hit className={cn("flex max-w-[min(24rem,100%)] shrink-0 items-center gap-2.5 rounded-[20px] border-dashed py-1.5 pl-4 pr-1.5", PANEL)}>
           <Tooltip label={s.aside} truncated className="min-w-0 flex-1">
-            <span role="status" className="line-clamp-2 break-words text-label text-muted-strong">Taken as side talk, not sent: “{s.aside}”</span>
+            <span role="status" dir="auto" className="line-clamp-2 break-words text-label text-muted-strong">Taken as side talk, not sent: “{s.aside}”</span>
           </Tooltip>
           <button type="button" onClick={() => cmd({ t: "flowSendAside" })}
             className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-caption font-medium text-foreground transition hover:bg-foreground/10 [-webkit-app-region:no-drag]">
@@ -366,9 +366,9 @@ export function FlowOrb() {
               off the start, so the newest stay in view. A reply is read, so it
               wraps, and scrolls once it outgrows a few lines. */}
           {replied
-            ? <span ref={captionRef} role="status" className="openlive-scroll max-h-[min(10rem,30vh)] min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap py-1 text-label font-medium [overflow-wrap:anywhere]">{caption}</span>
+            ? <span ref={captionRef} role="status" dir="auto" className="openlive-scroll max-h-[min(10rem,30vh)] min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap py-1 text-label font-medium [overflow-wrap:anywhere]">{caption}</span>
             : (
-              <span className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap py-1">
+              <span dir="auto" className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap py-1">
                 <span ref={captionRef} role="status" className="shrink-0 grow text-label font-medium">{caption}</span>
               </span>
             )}
@@ -547,11 +547,11 @@ function DictateStrip({ d: live, waiting, warming, onUndo }: { d: DictateSnapsho
           : d.note && <Info className="size-3.5 shrink-0 text-muted-strong" aria-hidden />}
         {flowing
           ? (
-            <span className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap py-1">
+            <span dir="auto" className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap py-1">
               <span role="status" className={cn("shrink-0 grow text-label font-medium", working && "dictate-shimmer")}>{said}</span>
             </span>
           )
-          : <span role="status" className={cn("min-w-0 flex-1 py-1 text-label font-medium [overflow-wrap:anywhere]", working ? "dictate-shimmer" : !d.note && !landed && "text-muted-strong")}>{said}</span>}
+          : <span role="status" dir="auto" className={cn("min-w-0 flex-1 py-1 text-label font-medium [overflow-wrap:anywhere]", working ? "dictate-shimmer" : !d.note && !landed && "text-muted-strong")}>{said}</span>}
         {d.undo && (
           <button type="button" onClick={onUndo}
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-caption font-medium text-muted-strong transition hover:bg-foreground/10 hover:text-foreground [-webkit-app-region:no-drag]">
