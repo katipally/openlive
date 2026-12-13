@@ -6,6 +6,9 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Fixed
+- **Kokoro keeps one voice through a whole reply.** In the browser and in the native Kokoro engine the voice could change character a few sentences in, because Kokoro picks its voice style by how long each spoken piece is. Every piece now uses the same style, so af_heart and the other Kokoro voices sound the same from the first word to the last. The native Kokoro voice file is adjusted once, in place, the first time it is used after updating. (#67)
+
 ## [0.4.2] - 2026-11-21
 
 ### Added
