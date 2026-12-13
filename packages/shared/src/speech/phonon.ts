@@ -73,10 +73,9 @@ const TAIL_FRAMES = 1, TAIL_FRAMES_SHORT = 3, SHORT_WORDS = 4;
 // starts after one decode of 80 ms, not of a whole block.
 const RAMP = [1, 2, 4, 8] as const;
 // Latents decoded before an emission, to give the stateless decoder its history.
-// Its transformer looks 250 steps (15.6 frames) back and its layers are scaled
-// by 0.01, so what lies further back moves the audio by far less than a bit.
-// Unmeasured: compare a windowed decode with a whole one (build phase).
-const CONTEXT_FRAMES = 16;
+// Measured 2026-12-13 (M4, windowed vs whole-chunk decode, 5 runs of 3 sentences):
+// max abs error 5e-2 at 16 frames, 1.3e-2 at 28, 2.6e-4 at 32, 1e-5 at 40.
+const CONTEXT_FRAMES = 32;
 /** The model's own cap per call: a longer chunk is split at sentence, then clause ends. */
 export const MAX_CHUNK_TOKENS = 50;
 
@@ -175,6 +174,14 @@ export class Phonon {
     };
   }
 
+  /** onnxruntime-node 1.31 reads a Float16Array input (what Node 24 makes of fp16) as 0 bytes: hand it a Uint16Array cpuData. */
+  private kvIn = (t: Tensor): Tensor => {
+    if (this.kv !== "float16") return t;
+    const { buffer, byteOffset, length } = t.data as Uint16Array;
+    const u = new Uint16Array(buffer, byteOffset, length);
+    return Object.defineProperty(new this.ort.Tensor("float16", u, t.dims), "cpuData", { value: u });
+  };
+
   private noise(): Float32Array {
     const scale = Math.sqrt(TEMPERATURE);
     return Float32Array.from({ length: BLOCK * LATENT }, () => scale * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()));
@@ -224,7 +231,7 @@ export class Phonon {
         const out = await this.flow.run({ ...lead, ...feeds, ...cache }).catch((e) => { release(...spent); throw e; }); // the finally below frees the cache
         release(...spent, ...Object.values(cache));
         cache = Object.fromEntries(Object.entries(out).filter(([n]) => n.startsWith("present."))
-          .map(([n, t]) => [n.replace("present.", "past_key_values."), t] as const));
+          .map(([n, t]) => [n.replace("present.", "past_key_values."), this.kvIn(t)] as const));
         past += step;
         // Every latent so far, not just this block's.
         r.latents = (out.audio_latents!.data as Float32Array).slice();

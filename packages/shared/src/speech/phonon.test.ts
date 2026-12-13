@@ -7,7 +7,7 @@ const FRAME = 1920;
 /** A stand-in ONNX Runtime that records every graph run, and every tensor made so a test can
  *  check each was freed. The flow graph "generates" 8 frames a call and puts the end-of-speech
  *  logit over the threshold at `eos` = [call, index]; the decoder returns a constant 0.5. */
-function fakeOrt(eos?: [call: number, index: number]) {
+function fakeOrt(eos?: [call: number, index: number], kvData: () => ArrayBufferView = () => new Float32Array(0)) {
   const made: Array<{ type: string; data: unknown; dims: readonly number[]; disposed: boolean }> = [];
   const flowFeeds: Array<Record<string, (typeof made)[number]>> = [];
   const decoded: number[] = [];
@@ -29,7 +29,7 @@ function fakeOrt(eos?: [call: number, index: number]) {
         eos_logits: out("float32", Float32Array.from({ length: 8 }, (_, i) => (eos?.[0] === call && eos[1] === i ? 5 : 0)), [1, 8]),
         "present.audio_latents": out("float32", new Float32Array(frames * 32), [1, frames, 32]),
       };
-      for (let i = 0; i < 6; i++) for (const k of ["key", "value"]) result[`present.${i}.${k}`] = out(kv, new Float32Array(0), [1, 8, frames, 64]);
+      for (let i = 0; i < 6; i++) for (const k of ["key", "value"]) result[`present.${i}.${k}`] = out(kv, kvData(), [1, 8, frames, 64]);
       return result;
     },
   };
@@ -79,10 +79,10 @@ test("later blocks play 8 frames at a time, the last as many as are left, each d
   expect(decoded).toEqual([1, 3, 7, 15, 20]);
 });
 
-test("a decode looks back 16 frames and no further", async () => {
-  const { phonon, decoded } = await load("cpu", [4, 0]); // stops at 32 + 0 + 1 + 1 = 34
+test("a decode looks back 32 frames and no further", async () => {
+  const { phonon, decoded } = await load("cpu", [5, 0]); // stops at 40 + 0 + 1 + 1 = 42
   await collect(phonon.speak(SIX, "harper"));
-  expect(decoded).toEqual([1, 3, 7, 15, 23, 24, 19]); // 8 frames after frame 23 are 16 + 8; the last 3 after 31 are 16 + 3
+  expect(decoded).toEqual([1, 3, 7, 15, 23, 31, 39, 35]); // the 8 frames after 31 would reach back before 0; the last 3 after 39 are 32 + 3
 });
 
 test("a short text keeps three frames after the end of speech, a longer one keeps one", async () => {
@@ -155,6 +155,24 @@ test("the flow model and its key/value dtype follow where it runs; the decoder i
     expect(flowFeeds[0]!["past_key_values.audio_latents"]!.type).toBe("float32");
   }
   expect([PHONON_VARIANTS.cpu.kv, PHONON_VARIANTS.gpu.kv]).toEqual(["float32", "float16"]);
+});
+
+test("a half-precision cache goes back in as a Uint16Array over the same bytes, a float32 one untouched", async () => {
+  // Node 24 hands fp16 out as a Float16Array, which onnxruntime-node 1.31 reads as 0 bytes.
+  const Half: typeof Uint16Array = (globalThis as { Float16Array?: never }).Float16Array ?? class extends Uint16Array {};
+  const made: ArrayBufferView[] = [];
+  const fake = fakeOrt([1, 0], () => { const h = new Half(8); made.push(h); return h; });
+  const phonon = await Phonon.load(fake.ort, { model: async (f) => f, bytes: async () => voiceFile() }, words, "gpu", {});
+  await collect(phonon.speak(SIX, "harper"));
+  const past = fake.flowFeeds[1]!["past_key_values.0.key"]! as unknown as { type: string; data: Uint16Array; cpuData: Uint16Array };
+  expect(past.type).toBe("float16");
+  expect(past.data.constructor).toBe(Uint16Array);
+  expect(past.data.buffer).toBe(made[0]!.buffer);
+  expect(past.cpuData).toBe(past.data);
+
+  const cpu = fakeOrt([1, 0], () => new Float32Array(8));
+  await collect((await Phonon.load(cpu.ort, { model: async (f) => f, bytes: async () => voiceFile() }, words, "cpu", {})).speak(SIX, "harper"));
+  expect(cpu.flowFeeds[1]!["past_key_values.0.key"]!.data).toBeInstanceOf(Float32Array);
 });
 
 test("a long text is spoken chunk by chunk, each from a fresh cache", async () => {

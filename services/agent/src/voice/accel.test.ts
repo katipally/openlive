@@ -202,6 +202,15 @@ describe("an onnxruntime-node engine (Supertonic)", () => {
     a.setOverride(e, "auto");
   });
 
+  it("holds Phonon off CoreML, which fails every run on its empty voice-prompt input", async () => {
+    const e = install("phonon-31m-en");
+    await a.refreshDevice(async () => withOrt);
+    expect(a.accelStatus(e).providers).toEqual(["cpu", "webgpu"]);
+    a.setOverride(e, "coreml");
+    expect(a.accelFor(e).provider).toBe("cpu");
+    a.setOverride(e, "auto");
+  });
+
   it("measures again when onnxruntime-node changes, and only its engines do", async () => {
     const st = install("supertonic-3"), kitten = install("kitten-nano-int8");
     await a.refreshDevice(async () => withOrt);
