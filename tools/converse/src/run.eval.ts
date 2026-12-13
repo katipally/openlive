@@ -113,8 +113,9 @@ async function loadSmartTurn() {
   mkdirSync(CACHE, { recursive: true });
   env.cacheDir = CACHE;
   const file = join(CACHE, "smart-turn-v3.2-cpu.onnx");
-  if (!existsSync(file)) writeFileSync(file, Buffer.from(await (await fetch("https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx")).arrayBuffer()));
-  const proc = await AutoProcessor.from_pretrained("onnx-community/whisper-tiny.en");
+  // The commits weights.ts pins for the app.
+  if (!existsSync(file)) writeFileSync(file, Buffer.from(await (await fetch("https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx")).arrayBuffer()));
+  const proc = await AutoProcessor.from_pretrained("onnx-community/whisper-tiny.en", { revision: "794207fec2761281fe63a23a94b7e9f53a4efbc1" });
   const session = await ort.InferenceSession.create(file);
   const N8 = 8 * 16000;
   // As turn.worker.ts: the last 8 s, zero-padded in front, as an [1, 80, 800] log-mel.

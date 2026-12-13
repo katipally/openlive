@@ -143,7 +143,7 @@ app.on("second-instance", (_e, argv) => { if (!toggleFromCli(argv) && serversUp)
 function wirePermissions() {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_wc, permission, cb) => {
-    cb(permission === "media" || permission === "clipboard-read" || permission === "clipboard-sanitized-write");
+    cb(permission === "media" || permission === "display-capture" || permission === "clipboard-read" || permission === "clipboard-sanitized-write");
   });
   ses.setPermissionCheckHandler((_wc, permission) => permission === "media");
 

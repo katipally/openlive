@@ -6,6 +6,12 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Changed
+- **Electron 45** (Chromium 156) replaces Electron 44, with electron-builder 26.18 and electron-updater 6.8.11. Screen sharing is now allowed under Electron's new `display-capture` permission, which 45 reports apart from the microphone and camera.
+- **Speech runtime updated.** transformers.js 4.3.2 and onnxruntime 1.31.1 for both the browser and the agent. The two copies of onnxruntime-web the install used to carry are one now, and onnxruntime-web and onnxruntime-node stay on the same version.
+- **Agent Client Protocol SDK 2.15 and MCP SDK 2.5.** Next.js 16.5, React 19.3.1, Tailwind 4.3.5 and Vitest 5.1 come along.
+- **In-browser voice models are pinned to a Hugging Face commit** (Whisper, Kokoro, Supertonic and Smart-Turn), so an upstream re-upload can no longer change what ships. Models already downloaded are fetched again once, under their pinned address, with the usual ask first.
+
 ## [0.4.2] - 2026-11-21
 
 ### Added
