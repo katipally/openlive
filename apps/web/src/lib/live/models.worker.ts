@@ -9,6 +9,7 @@
 // person agreed to download; a load that would fetch any other file refuses.
 import { pipeline, env, LogLevel } from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
+import { pinKokoroStyle } from "./kokoroStyle";
 import * as ort from "onnxruntime-web";
 import type { Supertonic } from "@openlive/shared/speech/supertonic";
 import { loadSupertonic } from "./supertonic";
@@ -68,7 +69,7 @@ const pinned = (lang: string) => (asrMultilingual ? { language: lang, task: "tra
 function ensureKokoro(allow: ReadonlySet<string>): Promise<void> {
   if (tts) return Promise.resolve();
   kokoroLoading ??= refuseUnagreed(voiceWeights("kokoro", deviceTier), allow).then(() => KokoroTTS.from_pretrained(KOKORO_REPO, { device: deviceTier, dtype: deviceTier === "webgpu" ? "fp32" : "q8", progress_callback: taggedTts }))
-    .then((t: any) => { tts = t; }).finally(() => { kokoroLoading = null; });
+    .then((t: any) => { pinKokoroStyle(t); tts = t; }).finally(() => { kokoroLoading = null; });
   return kokoroLoading;
 }
 function ensureSupertonic(allow: ReadonlySet<string>): Promise<void> {
