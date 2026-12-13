@@ -92,6 +92,7 @@ describe("WebGPU adapter probe", () => {
 });
 
 describe("native TTS stall", () => {
+  beforeEach(() => savedPipeline({ tts: { engine: "kokoro" } })); // Phonon, the default, is a voice only the agent speaks
   it("tries the same voice again when no audio arrives in time, then leaves the sentence unspoken", async () => {
     const fetch = stalledTts([]);
     vi.stubGlobal("fetch", fetch);
@@ -208,6 +209,7 @@ describe("native TTS stall", () => {
 });
 
 describe("a browser voice the agent runs", () => {
+  beforeEach(() => savedPipeline({ tts: { engine: "kokoro" } })); // Phonon, the default, is a voice only the agent speaks
   const listing = (installed: boolean, runnable = true) => Response.json([
     { family: "kitten", kind: "tts", name: "Kitten TTS", variants: [{ id: "kitten-nano-int8", installed: true, runnable: true }] },
     { family: "supertonic", kind: "tts", name: "Supertonic", browser: "supertonic", variants: [{ id: "supertonic-3", installed, runnable }] },
@@ -402,6 +404,7 @@ describe("keep-warm", () => {
 });
 
 describe("cloned voice", () => {
+  beforeEach(() => savedPipeline({ tts: { engine: "kokoro" } })); // Phonon, the default, is a voice only the agent speaks
   it("tries the cloned voice again after a 500 instead of reading one sentence in another voice", async () => {
     const pcm = new Float32Array([0.1, 0.2, 0.3]);
     const fetch = vi.fn()
@@ -521,6 +524,7 @@ describe("modelsCached", () => {
 });
 
 describe("download consent", () => {
+  beforeEach(() => savedPipeline({ tts: { engine: "kokoro" } })); // Phonon, the default, is a voice only the agent speaks
   const empty = () => vi.stubGlobal("caches", { match: async () => undefined });
 
   it("never downloads weights nobody agreed to: a start, a warm-up or a fallback refuses instead", async () => {
