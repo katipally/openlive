@@ -11,9 +11,9 @@ import { hasWebGPU, voiceDownloadPlan, type ModelProgress } from "@/lib/live/mod
 import { lobbyGap, offerStep, readyAgent, useLobbyBlocked } from "@/lib/live/lobbyGap";
 import { aboutSize, listed, planModels, WEIGHTS_WHERE, type DownloadPlan } from "@/lib/live/weights";
 import { brainIdOf } from "@/lib/telemetryIds";
-import { loadPipelineConfig, isNativeVariant } from "@/lib/live/pipelineConfig";
+import { loadPipelineConfig, isNativeVariant, browserTtsFallback } from "@/lib/live/pipelineConfig";
 import { missingEngines, engineName } from "@/lib/live/engineMenu";
-import { useNativeEngines, variantStatus, downloadEngine, NoticeDownload } from "@/components/settings/PipelineSettings";
+import { useNativeEngines, useEngineJobs, variantStatus, downloadEngine, NoticeDownload } from "@/components/settings/PipelineSettings";
 import type { AgentId } from "@/lib/live/liveClient";
 import { CameraPreview, MicMeter, DownloadProgress, DeviceSelect } from "./LiveStage";
 import { ModelQuickPick } from "./ModelQuickPick";
@@ -57,14 +57,21 @@ export function Lobby(props: LobbyProps) {
   // A selected native engine the agent has not downloaded: the call runs on
   // its stand-in, so it joins the download offer rather than gating Start.
   const qc = useQueryClient();
-  const { data: engines } = useNativeEngines();
+  const { data: engines, isError: noAgent } = useNativeEngines();
   const missing = missingEngines(voice, engines);
+  // Start waits for these downloads too: a reply spoken before they land would
+  // meet the stand-in and ask a second time. One that failed stops it for a retry.
+  const jobs = useEngineJobs();
+  const engineBusy = missing.some((m) => jobs[m.id]?.pct !== undefined || variantStatus(engines, m.id)?.downloading);
+  const engineFailed = missing.some((m) => jobs[m.id]?.error);
   const downloadAll = () => {
     onDownload();
     for (const m of missing) { const e = variantStatus(engines, m.id); if (e && !e.downloading) void downloadEngine(e, qc); }
   };
+  const ttsVariant = variantStatus(engines, voice.tts.variant);
+  const standsIn = isNativeVariant(voice.tts.variant) && !!browserTtsFallback(voice.language) && (noAgent || ttsVariant?.installed === false || ttsVariant?.runnable === false);
   const cpu = typeof navigator !== "undefined" && !hasWebGPU()
-    && (!isNativeVariant(voice.stt.variant) || voice.tts.family === "kokoro" || voice.tts.family === "supertonic");
+    && (!isNativeVariant(voice.stt.variant) || voice.tts.family === "kokoro" || voice.tts.family === "supertonic" || standsIn);
   // A project folder is REQUIRED only for a coding agent (its file-access scope + where
   // its session is filed). The built-in OpenLive assistant needs no folder — a folderless
   // voice chat is valid (History files it under "No folder").
@@ -158,15 +165,16 @@ export function Lobby(props: LobbyProps) {
   };
   const accept = () => { setAccepted(true); downloadAll(); };
   const decline = () => { setOffer(null); setAccepted(false); };
+  const working = downloading || (accepted && engineBusy);
   useEffect(() => {
-    if (!accepted || downloading || !modelsDownloaded) return;
+    if (!accepted || working || !modelsDownloaded || engineFailed) return;
     setAccepted(false);
     setOffer(null);
     void handleStart();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleStart is rebuilt each render; the download finishing is the trigger
-  }, [accepted, downloading, modelsDownloaded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleStart is rebuilt each render; the downloads finishing is the trigger
+  }, [accepted, working, modelsDownloaded, engineFailed]);
   const online = typeof navigator === "undefined" || navigator.onLine;
-  const step = offerStep({ open: !!offer, plan: offer?.plan ?? null, downloading, failed: accepted && !downloading && !modelsDownloaded && !!error, online });
+  const step = offerStep({ open: !!offer, plan: offer?.plan ?? null, downloading: working, failed: accepted && !working && ((!modelsDownloaded && !!error) || engineFailed), online });
 
   // Shown before the download too, so nobody fetches the models to only then learn
   // the brain cannot answer yet.

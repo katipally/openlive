@@ -1,7 +1,7 @@
 "use strict";
 // Bundle the agent service into a single CJS file the Electron app runs. The
 // JSON-file DB keeps the bundle native-free; the native pieces (the
-// sherpa-onnx voice addon and onnxruntime-node for Supertonic on this computer)
+// sherpa-onnx voice addon and onnxruntime-node for Supertonic and Phonon on this computer)
 // are loaded lazily via createRequire at runtime (never bundled), so they ship
 // as real node_modules dirs next to agent.mjs and the app still boots fine
 // without them.
@@ -59,7 +59,8 @@ function copySherpa() {
 
 // onnxruntime-node carries every platform's binary (bin/napi-v6/<os>/<arch>);
 // only the target OS's ship. It has none for Intel Macs (1.30.0), where
-// Supertonic stays in the browser. On Linux x64 its postinstall adds the CUDA
+// Supertonic stays in the browser and Phonon is not runnable (the voice falls
+// back to Kokoro). On Linux x64 its postinstall adds the CUDA
 // provider libraries, which ship as installed.
 function copyOrt() {
   const nmOut = path.join(outdir, "node_modules");

@@ -108,6 +108,13 @@ test("missingEngines: a selected native engine the agent has not downloaded, wit
   expect(missingEngines(DEFAULT_PIPELINE_CONFIG, catalog(false))).toEqual([]); // browser engines download in the browser
 });
 
+test("missingEngines: an engine that cannot run here is not offered, Phonon included", () => {
+  const phonon = (runnable?: boolean) => [{ variants: [{ id: "phonon-31m-en", installed: false, runnable }] }];
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(true))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(undefined))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(false))).toEqual([]);
+});
+
 describe("slowHere", () => {
   const here = { inBrowser: true, webgpu: true };
   test("a measurement decides alone: 1 or more is slower than real time", () => {

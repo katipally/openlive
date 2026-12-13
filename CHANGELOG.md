@@ -6,6 +6,15 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Added
+- **Phonon 31M is the new default English voice.** Gradium's small speech model streams from
+  the first 80 ms, with 12 voices (Harper is the default), and runs in the desktop app's agent on
+  your CPU or GPU, whichever it measures faster. It is a separate download of about 108 MB, asked
+  for with the other voice models; until it is there, Kokoro speaks. A voice you already picked
+  stays as it is. If you never picked one, you move to Phonon too (Kokoro speaks until it
+  downloads), and Settings > Speech engine offers Phonon once to English users on Kokoro. On a
+  computer that cannot run it, Kokoro stays the voice.
+
 ## [0.4.2] - 2026-11-21
 
 ### Added

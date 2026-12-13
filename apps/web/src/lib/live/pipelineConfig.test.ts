@@ -6,7 +6,7 @@ import { LANGUAGE_CODES } from "@openlive/shared";
 import {
   mergePipelineConfig, clampPipelineConfig, PRONUNCIATION_LIMITS, workerTag, tagCached, DEFAULT_PIPELINE_CONFIG, KOKORO_VOICES, SUPERTONIC_VOICES,
   STT_FAMILIES, TTS_FAMILIES, CURATED_LANGUAGES, LANGUAGE_DEFAULTS, languageSupport, pickCompatible, chooseFamily, chooseVariant,
-  defaultVariant, nativeFirst, whisperCheckpoint, whisperMaxTokens, browserTtsFallback, familyInfo, variantInfo, isRestricted, loadPipelineConfig, savePipelineConfig, seedPipelineEngines, onPipelineConfig,
+  defaultVariant, nativeFirst, whisperCheckpoint, whisperMaxTokens, browserTtsFallback, offerPhonon, PHONON_VOICE_OPTIONS, familyInfo, variantInfo, isRestricted, loadPipelineConfig, savePipelineConfig, seedPipelineEngines, onPipelineConfig,
   type PipelineConfig,
 } from "./pipelineConfig.ts";
 import { useVoicePrefs } from "../prefs.ts";
@@ -21,8 +21,8 @@ test("empty / garbage input → defaults", () => {
 });
 
 test("partial input keeps given fields, fills the rest from defaults", () => {
-  const m = mergePipelineConfig({ tts: { voice: "am_onyx" }, stt: { whisperSize: "small" } });
-  assert.equal(m.tts.voice, "am_onyx");
+  const m = mergePipelineConfig({ tts: { voice: "zoey" }, stt: { whisperSize: "small" } });
+  assert.equal(m.tts.voice, "zoey");
   assert.equal(m.tts.speed, DEFAULT_PIPELINE_CONFIG.tts.speed);
   assert.equal(m.stt.whisperSize, "small");
   assert.equal(m.turn.engine, "smart-turn");
@@ -30,7 +30,7 @@ test("partial input keeps given fields, fills the rest from defaults", () => {
 });
 
 test("unknown enum/voice values fall back to defaults", () => {
-  assert.equal(mergePipelineConfig({ tts: { voice: "zz_bogus" } }).tts.voice, "af_heart");
+  assert.equal(mergePipelineConfig({ tts: { voice: "zz_bogus" } }).tts.voice, "harper");
   assert.equal(mergePipelineConfig({ stt: { whisperSize: "gigantic" } }).stt.whisperSize, "base");
   assert.equal(mergePipelineConfig({ turn: { engine: "telepathy" } }).turn.engine, "smart-turn");
   assert.equal(mergePipelineConfig({ language: "tlh" }).language, "en");
@@ -104,7 +104,7 @@ test("migration: every pre-variant TTS engine lands on its variant and keeps a v
   assert.equal(mergePipelineConfig({ tts: { engine: "kokoro", voice: "F3" } }).tts.voice, "af_heart");
   assert.equal(mergePipelineConfig({ tts: { engine: "pocket", voice: "hibiki" } }).tts.voice, "bria");
   assert.equal(mergePipelineConfig({ tts: { engine: "kitten", voice: "af_heart" } }).tts.voice, "bella");
-  assert.equal(mergePipelineConfig({ tts: { engine: "bark" } }).tts.variant, "kokoro");
+  assert.equal(mergePipelineConfig({ tts: { engine: "bark" } }).tts.variant, "phonon-31m-en");
   assert.equal(SUPERTONIC_VOICES.length, 10);
 });
 
@@ -181,7 +181,7 @@ test("choosing a TTS engine keeps a voice it has, else its default, else lets th
 
 test("languageSupport: by config, by variant, by family", () => {
   assert.deepEqual(languageSupport(DEFAULT_PIPELINE_CONFIG, "en"), { stt: true, tts: true });
-  assert.deepEqual(languageSupport(DEFAULT_PIPELINE_CONFIG, "ja"), { stt: true, tts: false }); // Whisper speaks it, browser Kokoro does not
+  assert.deepEqual(languageSupport(DEFAULT_PIPELINE_CONFIG, "ja"), { stt: true, tts: false }); // Whisper speaks it, Phonon does not
   assert.equal(languageSupport("parakeet-0.6b-v2-int8", "es"), false);
   assert.equal(languageSupport("parakeet", "es"), true); // v3 does
   assert.equal(languageSupport("supertonic", "ja"), true);
@@ -209,9 +209,9 @@ test("every curated language has a recommended STT and TTS engine that speaks it
   assert.equal(defaultVariant(familyInfo("tts", "piper")!, "ja"), "piper-en_US-lessac-medium-int8"); // nothing speaks it: the family default
 });
 
-test("pickCompatible: from the browser defaults, every curated language", () => {
+test("pickCompatible: from the defaults, every curated language", () => {
   const want: Record<string, string> = {
-    en: "kokoro", es: "supertonic", fr: "supertonic", de: "supertonic", it: "supertonic", pt: "supertonic", hi: "supertonic",
+    en: "phonon-31m-en", es: "supertonic", fr: "supertonic", de: "supertonic", it: "supertonic", pt: "supertonic", hi: "supertonic",
     zh: "kokoro-multi-v1_0", ja: "supertonic", ko: "supertonic", uk: "supertonic", ru: "supertonic",
   };
   for (const lang of LANGUAGE_CODES) {
@@ -263,7 +263,7 @@ test("restricted: the audited catalog marks the non-open models and nothing a de
   for (const id of ["pocket-int8", "clone", "piper-en_US-lessac-medium-int8", "piper-en_US-amy-medium-int8", "piper-es_AR-daniela-high-int8",
     "piper-fr_FR-tom-medium-int8", "piper-it_IT-paola-medium-int8", "piper-hi_IN-rohan-medium-int8", "piper-zh_CN-xiao_ya-medium-int8", "piper-zh_CN-huayan-medium"]) assert.ok(isRestricted(id), id);
   for (const id of ["supertonic", "kokoro", "whisper", "nemotron-en-160ms-int8", "nemotron-3.5-160ms-int8", "piper-de_DE-ramona-low-int8", "piper-de_DE-thorsten-medium-int8",
-    "piper-de_DE-kerstin-low-int8", "piper-en_US-libritts_r-medium-int8", "piper-fr_FR-siwis-low-int8", "piper-zh_CN-chaowen-medium-int8", "kitten-nano-int8", "matcha-en-ljspeech"]) assert.equal(isRestricted(id), false, id);
+    "piper-de_DE-kerstin-low-int8", "piper-en_US-libritts_r-medium-int8", "piper-fr_FR-siwis-low-int8", "piper-zh_CN-chaowen-medium-int8", "kitten-nano-int8", "matcha-en-ljspeech", "phonon-31m-en"]) assert.equal(isRestricted(id), false, id);
   for (const f of [...STT_FAMILIES, ...TTS_FAMILIES]) if (f.variants.some((v) => v.restricted)) assert.ok(f.restriction && f.licenseUrl, f.id);
   assert.equal(isRestricted(DEFAULT_PIPELINE_CONFIG.stt.variant) || isRestricted(DEFAULT_PIPELINE_CONFIG.tts.variant), false);
   for (const lang of LANGUAGE_CODES) {
@@ -450,4 +450,51 @@ test("seedPipelineEngines saves only the engines, so the other defaults keep fol
     assert.deepEqual(loadPipelineConfig(), seeded);
     assert.deepEqual(heard, [true]);
   } finally { off(); useVoicePrefs.setState({ pipeline: null }); }
+});
+
+// ── Phonon, the English default ───────────────────────────────────────────
+
+test("Phonon: a fresh install speaks it, a saved engine is never moved to it", () => {
+  assert.equal(DEFAULT_PIPELINE_CONFIG.tts.variant, "phonon-31m-en");
+  assert.equal(LANGUAGE_DEFAULTS.en.tts, "phonon-31m-en");
+  assert.equal(mergePipelineConfig({ pttEnabled: true }).tts.family, "phonon");
+  for (const engine of ["kokoro", "supertonic", "kitten"]) assert.equal(mergePipelineConfig({ tts: { engine } }).tts.family, engine, engine);
+  const kokoro = mergePipelineConfig({ language: "en", tts: { family: "kokoro", variant: "kokoro", voice: "am_onyx" } });
+  assert.deepEqual([kokoro.tts.variant, kokoro.tts.voice], ["kokoro", "am_onyx"]);
+});
+
+test("Phonon: English only, an open license, and Kokoro stands in where the agent cannot run it", () => {
+  assert.equal(languageSupport("phonon-31m-en", "en"), true);
+  assert.equal(languageSupport("phonon-31m-en", "es"), false);
+  assert.equal(isRestricted("phonon-31m-en"), false);
+  assert.equal(browserTtsFallback("en"), "kokoro");
+  assert.equal(workerTag(mergePipelineConfig({}), "webgpu"), "webgpu:base:native"); // nothing of Phonon loads in the browser
+  assert.equal(pickCompatible(DEFAULT_PIPELINE_CONFIG, "es").cfg.tts.variant, "supertonic"); // leaving English lands where the browser default did
+  const pocket = chooseVariant(DEFAULT_PIPELINE_CONFIG, "tts", "pocket-int8");
+  assert.equal(pickCompatible(pocket, "es").cfg.tts.variant, "kokoro-multi-v1_0"); // a picked native engine still moves to a native one
+});
+
+test("Phonon's voices: twelve, each unique, the default among them", () => {
+  assert.equal(PHONON_VOICE_OPTIONS.length, 12);
+  assert.equal(new Set(PHONON_VOICE_OPTIONS.map((v) => v.id)).size, 12);
+  assert.ok(PHONON_VOICE_OPTIONS.some((v) => v.id === DEFAULT_PIPELINE_CONFIG.tts.voice));
+  assert.ok(PHONON_VOICE_OPTIONS.every((v) => (v.accent === "American" || v.accent === "British") && (v.gender === "Female" || v.gender === "Male")));
+});
+
+test("the Phonon hint is for English sessions on Kokoro, on a computer that can run it", () => {
+  const catalog = (runnable: boolean) => [{ variants: [{ id: "phonon-31m-en", installed: false, runnable }] }];
+  const on = (over: object, c: ReturnType<typeof catalog> | undefined = catalog(true)) => offerPhonon(mergePipelineConfig(over), c);
+  assert.equal(on({ tts: { engine: "kokoro" } }), true);
+  assert.equal(on({ tts: { engine: "kokoro" } }, catalog(false)), false);  // no onnxruntime build here
+  assert.equal(on({ tts: { engine: "kokoro" } }, undefined), false);       // the agent not heard from
+  assert.equal(on({ tts: { engine: "kokoro" } }, []), false);              // not listed
+  assert.equal(on({}), false);                                        // already on Phonon
+  assert.equal(on({ tts: { engine: "supertonic" } }), false);
+  assert.equal(on({ tts: { engine: "pocket" } }), false);
+  assert.equal(on({ language: "es", tts: { engine: "kokoro" } }), false);
+});
+
+test("Phonon has a fixed pace; the engines with a speed control say nothing", () => {
+  assert.equal(familyInfo("tts", "phonon")!.speed, false);
+  for (const f of TTS_FAMILIES.filter((f) => f.id !== "phonon")) assert.equal(f.speed, undefined, f.id);
 });

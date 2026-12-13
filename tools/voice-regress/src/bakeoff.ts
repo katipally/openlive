@@ -87,6 +87,7 @@ function native(id: string, variant: string): Candidate {
 }
 const CANDIDATES: Record<string, () => Promise<Candidate>> = {
   "supertonic-agent": async () => native("supertonic-agent", "supertonic-3"),
+  phonon: async () => native("phonon", "phonon-31m-en"),
   "kokoro-native": async () => native("kokoro-native", "kokoro-multi-v1_0"),
   "chatterbox-turbo": async () => {
     const dir = join(cache, "chatterbox-turbo", CBT_REV);

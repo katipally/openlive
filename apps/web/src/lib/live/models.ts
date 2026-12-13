@@ -4,7 +4,7 @@
 // aggregate progress bar, or a mid-session ask (agreeToDownload). Weights are cached by the browser Cache API AND the
 // worker is kept warm for the whole tab (never torn down between calls) — so opening
 // Live a second time reuses the loaded pipelines with zero download and no shader recompile.
-import { loadPipelineConfig, isNativeVariant, type PipelineConfig, variantInfo, workerTag, tagCached, whisperCheckpoint, browserTtsFallback, languageSupport, CURATED_LANGUAGES, ADDRESSEE_ENGINE } from "./pipelineConfig";
+import { loadPipelineConfig, isNativeVariant, chooseVariant, type PipelineConfig, variantInfo, workerTag, tagCached, whisperCheckpoint, browserTtsFallback, languageSupport, CURATED_LANGUAGES, ADDRESSEE_ENGINE } from "./pipelineConfig";
 import type { LanguageCode, TelemetryEventProps } from "@openlive/shared";
 import { normalizeAligned } from "@openlive/shared/speech/normalize";
 import { heardOnsets } from "@openlive/shared/speech/timing";
@@ -88,7 +88,10 @@ export function modelsMatchConfig(voice = true, cfg?: PipelineConfig): boolean {
 const READY_KEY = "openlive-models-ready-v1";
 const OLD_READY_KEY = "takt-live-models-ready-v1"; // pre-rebrand; migrated below
 const deviceTier = () => (hasWebGPU() ? "webgpu" : "wasm");
-const readyTag = (voice = true, c = loadPipelineConfig()) => workerTag(c, deviceTier(), !voice || !!onAgent(c.tts.variant));
+const readyTag = (voice = true, c = loadPipelineConfig()) => {
+  const run = asRun(c);
+  return workerTag(run, deviceTier(), !voice || !!onAgent(run.tts.variant));
+};
 // Every config that finished loading, space-separated (a pre-list value is one tag),
 // so a later switch counts whatever parts of it are already in the cache.
 const loadedTags = () => (localStorage.getItem(READY_KEY) ?? "").split(" ").filter(Boolean);
@@ -145,7 +148,10 @@ const workerVoice = (engine: string | null | undefined) => (engine === "superton
 // nothing here until it fails.
 const browserTts = (cfg: ReturnType<typeof loadPipelineConfig>): string | null =>
   isNativeVariant(cfg.tts.variant) || onAgent(cfg.tts.variant) ? null : cfg.tts.family === "clone" ? browserTtsFallback(cfg.language) : cfg.tts.family;
-const neededWeights = (voice: boolean, cfg = loadPipelineConfig()) => weightFiles(cfg, deviceTier(), voice ? browserTts(cfg) : null);
+const neededWeights = (voice: boolean, cfg = loadPipelineConfig()) => {
+  const run = asRun(cfg);
+  return weightFiles(run, deviceTier(), voice ? browserTts(run) : null);
+};
 
 /** What the current pipeline would download before it can run, the browser
  *  voice only for a `voice` use: nothing once every weight is in the browser
@@ -170,7 +176,7 @@ export function loadModels(onProgress: (p: LoadProgress) => void, trigger: Model
   if (loading && (loading.consented || !consented) && (loading.voice || !voice)) return loading.p;
   const prior = loading?.p.catch(() => {}) ?? Promise.resolve();
   // Which voice the agent runs decides what the worker loads, so it is read first.
-  const p: Promise<void> = prior.then(() => agentCopy(cfg.tts.variant)).then(() => loadWorker(onProgress, trigger, consented, voice, cfg))
+  const p: Promise<void> = prior.then(() => agentCopy(cfg.tts.variant)).then(() => loadWorker(onProgress, trigger, consented, voice, asRun(cfg)))
     .finally(() => { if (loading?.p === p) loading = null; }); // free the guard so a post-reset reload can re-run
   loading = { p, consented, voice };
   return p;
@@ -324,6 +330,16 @@ export const isNativeTts = isNativeVariant;
 // stands until the next one lands, and none when the agent is unreachable.
 let copies = new Map<string, string>();
 let copiesLoading: Promise<void> | null = null;
+// The variants the agent can run on this computer: null until it has answered,
+// none when it is unreachable.
+let runnable: ReadonlySet<string> | null = null;
+/** `cfg` as a call runs it: a voice with no browser build that the agent cannot
+ *  run (or no agent to run it) is the browser voice that stands in, so its
+ *  weights join the one download offer instead of a second ask at the first reply. */
+const asRun = (cfg: PipelineConfig): PipelineConfig => {
+  const standIn = browserTtsFallback(cfg.language);
+  return standIn && runnable && variantInfo(cfg.tts.variant)?.family.agentOnly && !runnable.has(cfg.tts.variant) ? chooseVariant(cfg, "tts", standIn) : cfg;
+};
 /** The agent variant that speaks for browser voice `engine` in this call, unless it failed. */
 const onAgent = (engine: string | undefined) => {
   const v = engine ? copies.get(engine) : undefined;
@@ -331,13 +347,15 @@ const onAgent = (engine: string | undefined) => {
 };
 /** onAgent, once this call's answer is in; no request for an engine the agent never runs. */
 async function agentCopy(engine: string | undefined): Promise<string | undefined> {
-  if (!variantInfo(engine)?.family.onAgent) return undefined;
+  const family = variantInfo(engine)?.family;
+  if (!family?.onAgent && !family?.agentOnly) return undefined;
   copiesLoading ??= listNativeEngines(AbortSignal.timeout(3000)).then((families) => {
+    runnable = new Set(families.flatMap((f) => f.variants.filter((x) => x.runnable).map((x) => x.id)));
     copies = new Map(families.flatMap((f) => {
       const v = f.browser && f.variants.find((x) => x.installed && x.runnable);
       return v ? [[f.browser!, v.id] as const] : [];
     }));
-  }, () => { copies = new Map(); copiesLoading = null; }); // an agent still starting is asked again, not remembered as having no copy
+  }).catch(() => { runnable = new Set(); copies = new Map(); copiesLoading = null; }); // an agent still starting is asked again, not remembered as having no copy
   await copiesLoading;
   return onAgent(engine);
 }
@@ -754,7 +772,12 @@ export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk
         (notDownloaded(e) ? log.warn : log.error)("tts", `${engine} failed, using ${standIn ?? "no voice"} in the browser for this call:`, e);
         if (ttsFallback !== engine) {
           ttsFallback = engine;
-          if (standIn && !copy) toast(`${familyName(engine)} ${notDownloaded(e) ? "isn't downloaded" : "unavailable"}, using ${familyName(standIn)}. Check Settings > Speech engine.`);
+          if (standIn && !copy) {
+            const why = notDownloaded(e) ? "isn't downloaded" : "unavailable";
+            const needsDownload = (await unagreed(voiceWeights(workerVoice(standIn), deviceTier()), agreed)).length > 0;
+            toast(needsDownload ? `${familyName(engine)} ${why}, and ${familyName(standIn)} needs a download first. Replies stay unspoken until you allow it.`
+              : `${familyName(engine)} ${why}, using ${familyName(standIn)}. Check Settings > Speech engine.`);
+          }
         }
         break;
       } finally { clearTimeout(timer); }

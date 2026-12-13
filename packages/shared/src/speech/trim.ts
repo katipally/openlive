@@ -11,7 +11,9 @@ export const SILENCE = 10 ** (-50 / 20);
 // back to back sat 0.8-1.1 s apart and each started over like a new utterance.
 // A short lead-in keeps soft onsets; the tail leaves the pause the model makes
 // between sentences inside one render (Supertonic mean 0.38 s, Kokoro 0.51 s).
-export const KEEP_S = { supertonic: [0.05, 0.35], kokoro: [0.05, 0.45] } as const;
+// Phonon's is Supertonic's until tools/voice-regress measures it: the model
+// returns raw PCM, with no trailing-silence trim of the processor's applied.
+export const KEEP_S = { supertonic: [0.05, 0.35], kokoro: [0.05, 0.45], phonon: [0.05, 0.35] } as const;
 
 /** `wav` cut to its speech, the first to the last sample above -50 dBFS, keeping
  *  up to `leadS` seconds before it and `tailS` after. Empty when it is all

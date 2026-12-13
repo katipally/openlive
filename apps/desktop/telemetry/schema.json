@@ -133,7 +133,7 @@
         "v2v_ms_p50": { "k": "int", "max": 600000, "step": 10, "opt": true },
         "v2v_turns": { "k": "int", "max": 999, "opt": true },
         "stt_family": { "k": "enum", "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"], "opt": true },
-        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"], "opt": true },
+        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"], "opt": true },
         "webgpu": { "k": "bool", "opt": true }
       },
       "derive": { "acted": ["t_insert", "t_keys", "t_point", "t_window", "t_open", "t_shell"] }
@@ -187,7 +187,7 @@
         "v2v_ms_p50": { "k": "int", "max": 600000, "step": 10, "opt": true },
         "v2v_turns": { "k": "int", "max": 999, "opt": true },
         "stt_family": { "k": "enum", "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"], "opt": true },
-        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"], "opt": true },
+        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"], "opt": true },
         "webgpu": { "k": "bool", "opt": true }
       }
     },
@@ -268,7 +268,7 @@
     },
     "voice_engine_fault": {
       "props": {
-        "engine_family": { "k": "enum", "values": ["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee"] },
+        "engine_family": { "k": "enum", "values": ["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "phonon", "voiceprint", "addressee"] },
         "kind": { "k": "enum", "values": ["worker_crash", "accel_fallback", "bench_timeout", "bench_failed"] },
         "provider": { "k": "enum", "values": ["cpu", "coreml", "cuda", "directml", "webgpu"], "opt": true }
       },
@@ -276,7 +276,7 @@
     },
     "voice_bench_result": {
       "props": {
-        "engine_family": { "k": "enum", "values": ["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee"] },
+        "engine_family": { "k": "enum", "values": ["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "phonon", "voiceprint", "addressee"] },
         "engine_kind": { "k": "enum", "values": ["asr", "tts", "speaker", "addressee"] },
         "chosen_provider": { "k": "enum", "values": ["cpu", "coreml", "cuda", "directml", "webgpu"] },
         "cpu_rtf": { "k": "dec", "max": 999, "places": 2, "opt": true },
@@ -327,7 +327,7 @@
     "setting_changed": {
       "props": {
         "setting": { "k": "enum", "values": ["login_item", "end_on_lock", "flow_armed", "theme", "look", "custom_instructions", "narrate_progress", "api_provider", "api_model", "vision_model", "api_effort", "ollama_address", "agent_hidden", "provider_key", "agent_model", "language", "stt_family", "tts_family", "wait_preset", "voiceprint", "side_talk", "allow_restricted", "default_brain", "flow_own_brain", "flow_brain", "flow_speak_replies", "flow_own_wait", "flow_own_stt", "flow_stt_family", "flow_own_voice", "flow_tts_family", "flow_quiet_meeting", "flow_quiet_mic", "flow_quiet_dnd", "flow_consent", "flow_insertion", "close_after_silence", "talk_mode", "ptt_key", "dictate_enabled", "dictate_polish", "dictate_tone", "dictate_own_brain", "dictate_own_stt", "dictate_stt_family", "dictate_brain", "flow_key", "dictate_key", "chat_history_keep", "flow_history_keep", "dictate_history_keep"] },
-        "value": { "k": "enum", "values": ["on", "off", "system", "light", "dark", "glass", "flat", "set", "cleared", "none", "changed", "auto", "low", "medium", "high", "xhigh", "max", "default", "local", "remote", "added", "removed", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "patient", "even", "quick", "custom", "label", "gate", "shadow", "ignore", "api", "acp", "paste", "type", "30s", "90s", "5m", "never", "hands_free", "ptt", "fn", "ctrl_right", "other", "natural", "casual", "formal", "ctrl", "option", "shift", "command", "day", "week", "month", "forever"] },
+        "value": { "k": "enum", "values": ["on", "off", "system", "light", "dark", "glass", "flat", "set", "cleared", "none", "changed", "auto", "low", "medium", "high", "xhigh", "max", "default", "local", "remote", "added", "removed", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon", "patient", "even", "quick", "custom", "label", "gate", "shadow", "ignore", "api", "acp", "paste", "type", "30s", "90s", "5m", "never", "hands_free", "ptt", "fn", "ctrl_right", "other", "natural", "casual", "formal", "ctrl", "option", "shift", "command", "day", "week", "month", "forever"] },
         "subject": { "k": "enum", "values": ["anthropic", "openai", "minimax", "ollama", "ollama-cloud", "groq", "openrouter", "deepseek", "mistral", "xai", "google", "together", "fireworks", "cerebras", "perplexity", "claude-code", "codex", "cursor", "opencode", "hermes", "gemini", "copilot", "kiro", "pi", "none"], "opt": true },
         "from": { "k": "enum", "values": ["onboarding", "settings", "call_setup", "flow_home", "other"], "opt": true }
       },
@@ -376,7 +376,7 @@
         "duration_s": { "k": "int", "max": 86400, "opt": true },
         "mb": { "k": "int", "max": 99990, "step": 10, "opt": true },
         "stt_family": { "k": "enum", "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"], "opt": true },
-        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"], "opt": true },
+        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"], "opt": true },
         "webgpu": { "k": "bool", "opt": true }
       }
     },
@@ -481,7 +481,7 @@
         "v2v_ms_p50": { "k": "int", "max": 600000, "step": 10, "fold": "last" },
         "v2v_turns": { "k": "int", "max": 999, "fold": "sum" },
         "stt_family": { "k": "enum", "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"], "fold": "last" },
-        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"], "fold": "last" },
+        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"], "fold": "last" },
         "webgpu": { "k": "bool", "fold": "or" }
       }
     },
@@ -507,7 +507,7 @@
         "v2v_ms_p50": { "k": "int", "max": 600000, "step": 10, "fold": "last" },
         "v2v_turns": { "k": "int", "max": 999, "fold": "sum" },
         "stt_family": { "k": "enum", "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"], "fold": "last" },
-        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"], "fold": "last" },
+        "tts_family": { "k": "enum", "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"], "fold": "last" },
         "webgpu": { "k": "bool", "fold": "or" }
       }
     },
@@ -619,7 +619,7 @@
     "agent_model": { "values": ["changed"], "subject": "agent" },
     "language": { "values": ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"] },
     "stt_family": { "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"] },
-    "tts_family": { "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"] },
+    "tts_family": { "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"] },
     "wait_preset": { "values": ["patient", "even", "quick", "custom"] },
     "voiceprint": { "values": ["off", "label", "gate"] },
     "side_talk": { "values": ["off", "shadow", "ignore"] },
@@ -632,7 +632,7 @@
     "flow_own_stt": { "values": ["on", "off"] },
     "flow_stt_family": { "values": ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"] },
     "flow_own_voice": { "values": ["on", "off"] },
-    "flow_tts_family": { "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"] },
+    "flow_tts_family": { "values": ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon"] },
     "flow_quiet_meeting": { "values": ["on", "off"] },
     "flow_quiet_mic": { "values": ["on", "off"] },
     "flow_quiet_dnd": { "values": ["on", "off"] },

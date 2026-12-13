@@ -9,7 +9,7 @@ import {
   loadPipelineConfig, savePipelineConfig, onPipelineConfig, WHISPER_SIZES, VAD_MODELS, VOICEPRINT_ENGINE, type VoiceprintMode, ADDRESSEE_ENGINE, type SideTalk, TURN_ENGINES, TTS_FAMILIES, STT_FAMILIES, isNativeVariant,
   TURN_PRESETS, activeTurnPreset, chooseFamily, chooseVariant, familyInfo, browserTtsFallback,
   DEFAULT_PIPELINE_CONFIG, type PipelineConfig, type Stage, type EngineFamilyInfo, CURATED_LANGUAGES, languageSupport, pickCompatible,
-  familyVariant, isRestricted, permitted,
+  familyVariant, isRestricted, permitted, offerPhonon,
 } from "@/lib/live/pipelineConfig";
 import { languageLabel, languagesNote, licenseTag, variantGroups, engineName, switchNotice, missingEngines, slowHere } from "@/lib/live/engineMenu";
 import type { LanguageCode } from "@openlive/shared";
@@ -28,6 +28,7 @@ import { compileLexicon } from "@openlive/shared/speech/lexicon";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { toast } from "@/lib/toast";
+import { usePersistedOpen } from "@/lib/disclosure";
 import { LinkRow, useSettingsNav } from "./nav";
 import { StatusDot } from "./common";
 import { aboutSize, listed, planModels, type DownloadPlan } from "@/lib/live/weights";
@@ -152,6 +153,7 @@ const ENGINE_COPY: Record<string, { title: string; desc: string }> = {
   piper: { title: "Piper", desc: "Small, clear voices, one language each." },
   "kokoro-native": { title: "Kokoro (CPU)", desc: "Kokoro on this machine's CPU, with voices in seven languages." },
   matcha: { title: "Matcha", desc: "A fast English voice from icefall." },
+  phonon: { title: "Phonon", desc: "Gradium's 31M model: natural English, streamed from the first 80 ms. 12 voices (~108 MB)." },
   v6: { title: "Silero VAD v6.2", desc: "Recommended. Better at quiet voices, noisy rooms and phone-quality audio." },
   v5: { title: "Silero VAD v5", desc: "The previous model, for hardware where v6.2 misbehaves." },
   "smart-turn": { title: "Smart-Turn v3", desc: "Listens for a finished thought, not just silence. About 250 ms a check, on the CPU." },
@@ -243,7 +245,7 @@ function DeviceSummary() {
 
 // A download outlives the stage panel that started it (switching stages
 // unmounts the panel), so its progress and last error live at module scope.
-const useEngineJobs = create<Record<string, { pct?: number; error?: string } | undefined>>(() => ({}));
+export const useEngineJobs = create<Record<string, { pct?: number; error?: string } | undefined>>(() => ({}));
 const setJob = (id: string, job?: { pct?: number; error?: string }) => useEngineJobs.setState({ [id]: job });
 const downloadAborts = new Map<string, AbortController>();
 
@@ -817,10 +819,19 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
   // the new engine's default, which Voice then shows.
   const { pick, ask, gate } = useFamilyPick(cfg, "tts", update);
   const standIn = familyInfo("tts", browserTtsFallback(cfg.language) ?? "")?.name ?? "no voice";
+  const [hint, setHint] = usePersistedOpen("hint:phonon", true); // open: still owed
+  const tryPhonon = () => { pick(familyInfo("tts", "phonon")!); setHint(false); };
   return (
     <div className="space-y-4">
       <StageHead title="Text-to-speech" desc={scope ? "The engine that speaks replies, on this device. Pick its voice below; the speed is shared. Applies to the next reply."
         : "The engine that speaks replies, on this device. The voice itself and its speed are chosen in Voice. Applies to the next reply."} />
+      {hint && offerPhonon(cfg, engines) && (
+        <Notice tone="info" role="status" className="max-w-xl items-center">
+          <span className="min-w-0 flex-1">Try Phonon, a new English voice (about {mb(variantStatus(engines, "phonon-31m-en")!.sizeBytes)})</span>
+          <Button variant="ghost" size="sm" onClick={tryPhonon}>Try it</Button>
+          <Tooltip label="Dismiss"><Button variant="ghost" size="sm" icon onClick={() => setHint(false)} aria-label="Dismiss"><X /></Button></Tooltip>
+        </Notice>
+      )}
       <div className={ENGINE_GRID}>
         {TTS_FAMILIES.map((e) => {
           const variant = familyVariant(cfg, "tts", e);

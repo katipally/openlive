@@ -317,6 +317,62 @@ describe("a browser voice the agent runs", () => {
   });
 });
 
+describe("Phonon, a voice only the agent speaks", () => {
+  const listing = (installed: boolean, runnable = true) => Response.json([
+    { family: "phonon", kind: "tts", name: "Phonon", variants: [{ id: "phonon-31m-en", installed, runnable }] },
+  ]);
+  /** The agent's listing from `list` (unreachable when it is null), the hub's size listing empty. */
+  const agent = (list: (() => Response) | null, tts?: () => Response) => vi.fn(async (url: string) => {
+    if (url === "/api/voice/engines") { if (!list) throw new TypeError("fetch failed"); return list(); }
+    if (url === "/api/voice/tts") return tts!();
+    return Response.json([]);
+  });
+  const browserVoice = async () => (await models.voiceDownloadPlan()).missing.some((f) => f.key === "tts");
+  const noStore = () => vi.stubGlobal("caches", { match: async () => undefined });
+
+  it("asks once: Phonon's own download when the agent can run it, the Kokoro stand-in's with it when not or when no agent answers", async () => {
+    noStore();
+    vi.stubGlobal("fetch", agent(() => listing(false)));
+    expect(await browserVoice()).toBe(false);
+    models.resetNativeFallbacks();
+    vi.stubGlobal("fetch", agent(() => listing(false, false)));
+    expect(await browserVoice()).toBe(true);
+    models.resetNativeFallbacks();
+    vi.stubGlobal("fetch", agent(null));
+    expect(await browserVoice()).toBe(true);
+  });
+
+  it("loads Kokoro in the browser when the agent cannot speak, and no browser voice when it can", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("fetch", agent(() => listing(true)));
+    await models.loadModels(() => {});
+    expect(posted.find((m) => m.type === "load")).toMatchObject({ ttsEngine: null, ttsNative: true });
+    posted.length = 0;
+    models.resetNativeFallbacks();
+    vi.stubGlobal("fetch", agent(() => listing(true, false)));
+    await models.loadModels(() => {});
+    expect(posted.find((m) => m.type === "load")).toMatchObject({ ttsEngine: "kokoro", ttsNative: false });
+  });
+
+  it("says the stand-in needs a download when it does, and just names it when it is there", async () => {
+    const fetch = agent(() => listing(false), () => Response.json({ error: "engine-not-installed" }, { status: 409 }));
+    vi.stubGlobal("fetch", fetch);
+    noStore();
+    await models.ttsStream("One.", { engine: "phonon-31m-en", lang: "en" }, () => {});
+    expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/isn't downloaded, and Kokoro needs a download first/));
+    models.resetNativeFallbacks();
+    vi.stubGlobal("caches", { match: async () => new Response("") });
+    await models.ttsStream("Two.", { engine: "phonon-31m-en", lang: "en" }, () => {});
+    expect(toast).toHaveBeenLastCalledWith("Phonon isn't downloaded, using Kokoro. Check Settings > Speech engine.");
+  });
+
+  it("a load that failed for good is the engine failing, not an engine to download", async () => {
+    vi.stubGlobal("fetch", agent(() => listing(true), () => Response.json({ error: "engine-failed", message: "boom" }, { status: 409 })));
+    await models.ttsStream("One.", { engine: "phonon-31m-en", lang: "en" }, () => {});
+    expect(toast).toHaveBeenLastCalledWith("Phonon unavailable, using Kokoro. Check Settings > Speech engine.");
+  });
+});
+
 describe("no voice for the language", () => {
   it("says so once per call, and again on the next call", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "engine-not-installed" }, { status: 409 })));

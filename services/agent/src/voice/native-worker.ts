@@ -8,6 +8,7 @@ import { SAMPLE_RATE, fitSilence, limitPeak, splitAtPauses } from "./pcm.js";
 import type { ModelType } from "./native-models.js";
 import type { Provider } from "./device.js";
 import { Supertonic, type Ort } from "@openlive/shared/speech/supertonic";
+import { Phonon, phononEncoder, type Ort as PhononOrt, type TokenizerLike } from "@openlive/shared/speech/phonon";
 import { KEEP_S, trimSilence } from "@openlive/shared/speech/trim";
 import { tokenOnsets } from "@openlive/shared/speech/timing";
 
@@ -18,7 +19,8 @@ import { tokenOnsets } from "@openlive/shared/speech/timing";
 // provider that crashes natively takes down only that child.
 // Supertonic runs here too, on onnxruntime-node rather than sherpa, through
 // the synthesis the browser runs (@openlive/shared/speech/supertonic), and so
-// does the side talk check's sentence embedding model (addressee.ts).
+// do Phonon (@openlive/shared/speech/phonon) and the side talk check's sentence
+// embedding model (addressee.ts).
 // Every sherpa call that returns audio passes enableExternalBuffer false:
 // Electron's V8 memory cage rejects external buffers ("External buffers are
 // not allowed"), which only shows up in the packed app, not under plain Node.
@@ -160,6 +162,16 @@ function supertonic({ dir, provider, numThreads }: { dir: string; provider: Prov
     { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3 });
 }
 
+/** Phonon's flow model is the one built for the provider it runs on (phonon.ts PHONON_VARIANTS). */
+async function phonon({ dir, provider, numThreads }: { dir: string; provider: Provider; numThreads: number }): Promise<Phonon> {
+  const ort = createRequire(import.meta.url)("onnxruntime-node") as PhononOrt;
+  const { Tokenizer } = await import("@huggingface/tokenizers");
+  const json = async (f: string) => JSON.parse(await readFile(join(dir, f), "utf8")) as object;
+  const encode = phononEncoder(new Tokenizer(await json("tokenizer.json"), await json("tokenizer_config.json")) as unknown as TokenizerLike);
+  return Phonon.load(ort, { model: async (f) => join(dir, f), bytes: (f) => readFile(join(dir, f)) }, encode, provider === "cpu" ? "cpu" : "gpu",
+    { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3 });
+}
+
 // Longer sentences are cut here: their start says who they are for, and the
 // encoder's cost grows with the square of their length.
 const MAX_TOKENS = 128;
@@ -192,6 +204,7 @@ async function sentences({ dir, provider, numThreads }: { dir: string; provider:
 
 async function create(op: WorkerRequest["op"], m: ModelRef): Promise<unknown> {
   if (m.type === "supertonic") return supertonic(m.config as Parameters<typeof supertonic>[0]);
+  if (m.type === "phonon") return phonon(m.config as Parameters<typeof phonon>[0]);
   if (m.type === "addressee") return sentences(m.config as Parameters<typeof sentences>[0]);
   if (m.type === "speaker") return new sherpa.SpeakerEmbeddingExtractor(m.config);
   if (op === "tts") return sherpa.OfflineTts.createAsync(m.config);
@@ -329,6 +342,15 @@ async function speak(req: Extract<WorkerRequest, { op: "tts" }>): Promise<void> 
       if (!cancelled.has(req.id)) post({ id: req.id, type: "chunk", samples: wav }, [wav.buffer as ArrayBuffer]);
       return;
     }
+    if (req.type === "phonon") {
+      // Each piece is handed over as it is decoded (phonon.ts speak).
+      const p = l.handle as Phonon;
+      post({ id: req.id, type: "start", sampleRate: p.sampleRate });
+      for await (const pcm of p.speak(req.text, req.voice!, () => cancelled.has(req.id))) {
+        if (!cancelled.has(req.id)) post({ id: req.id, type: "chunk", samples: pcm }, [pcm.buffer as ArrayBuffer]);
+      }
+      return;
+    }
     const tts = l.handle as Tts;
     post({ id: req.id, type: "start", sampleRate: tts.sampleRate });
     // Pocket now and then babbles on for 3-10x its text, plain prose included
@@ -375,6 +397,11 @@ async function bench(req: Extract<WorkerRequest, { op: "bench" }>): Promise<Extr
     } else if (req.type === "supertonic") {
       const s = handle as Supertonic;
       audioSec = (await s.synthesize(req.text!, req.voice!)).length / s.sampleRate;
+    } else if (req.type === "phonon") {
+      const p = handle as Phonon;
+      let n = 0;
+      for await (const pcm of p.speak(req.text!, req.voice!)) { first ??= performance.now() - t0; n += pcm.length; }
+      audioSec = n / p.sampleRate;
     } else if (req.text !== undefined) {
       const tts = handle as Tts;
       let n = 0;
@@ -397,6 +424,7 @@ async function bench(req: Extract<WorkerRequest, { op: "bench" }>): Promise<Extr
       audioSec = req.samples!.length / SAMPLE_RATE;
     }
     const total = performance.now() - t0;
+    if (!(audioSec > 0)) throw new Error("the engine made no audio");
     return { first: first ?? total, rtf: total / 1000 / audioSec };
   };
   t = performance.now();

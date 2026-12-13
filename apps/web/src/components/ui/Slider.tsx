@@ -13,10 +13,10 @@ import { InfoTip } from "./InfoTip";
 // behind the thumb, and each reply snapped it back. The draft is held until the
 // write settles (`saving` false), so the thumb never jumps back to the old value
 // while the new one is on its way; a refused write lands on what was stored.
-export function Slider({ label, hint, value, min, max, step, format, onChange, commitOnRelease = false, saving = false, className }: {
+export function Slider({ label, hint, value, min, max, step, format, onChange, commitOnRelease = false, saving = false, disabled, className }: {
   label: string; hint?: ReactNode; value: number; min: number; max: number; step: number;
   format: (v: number) => string; onChange: (v: number) => void;
-  commitOnRelease?: boolean; saving?: boolean; className?: string;
+  commitOnRelease?: boolean; saving?: boolean; disabled?: boolean; className?: string;
 }) {
   const [draft, setDraft] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -45,7 +45,7 @@ export function Slider({ label, hint, value, min, max, step, format, onChange, c
         <span className="flex min-w-0 items-center gap-1.5 break-words"><label htmlFor={id}>{label}</label>{hint && <InfoTip label={hint} />}</span>
         <span className="shrink-0 tabular-nums text-muted-foreground">{format(shown)}</span>
       </span>
-      <input id={id} ref={input} type="range" min={min} max={max} step={step} value={shown}
+      <input id={id} ref={input} type="range" min={min} max={max} step={step} value={shown} disabled={disabled}
         onChange={(e) => (commitOnRelease ? setDraft(Number(e.target.value)) : onChange(Number(e.target.value)))}
         style={{ "--p": p } as CSSProperties} className="ol-range w-full" />
     </div>

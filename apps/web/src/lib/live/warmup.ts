@@ -1,7 +1,7 @@
 "use client";
 
 import { listNativeEngines, loadModels, modelsCached, modelsReady, probeWebGPU } from "./models";
-import { DEFAULT_PIPELINE_CONFIG, nativeFirst, seedPipelineEngines } from "./pipelineConfig";
+import { DEFAULT_PIPELINE_CONFIG, chooseFamily, nativeFirst, seedPipelineEngines } from "./pipelineConfig";
 import { useVoicePrefs } from "../prefs";
 import { log } from "@/lib/log";
 
@@ -22,18 +22,20 @@ export function warmupOnLaunch(): void {
   setTimeout(() => { void seedNativeDefaults().finally(run); warmOcr(); }, 1500);
 }
 
-// A machine with no usable WebGPU adapter runs the browser models on WASM, ~10x
-// slower than the agent's native tier, so once the native engines it needs are
-// downloaded they become the engines. Only while nothing is saved: any engine
-// the user picked is in that saved config.
+// A machine with no usable WebGPU runs the browser models on WASM, ~10x slower
+// than the agent's native tier, so once the native engines it needs are
+// downloaded they become the engines. A machine where the agent cannot run the
+// default voice (Phonon, with no onnxruntime build for it) speaks Kokoro.
+// Only while nothing is saved: any engine the user picked is in that saved config.
 async function seedNativeDefaults(): Promise<void> {
   try {
     const webgpu = await probeWebGPU(); // also settles hasWebGPU() for the rest of the app
-    if (webgpu || useVoicePrefs.getState().pipeline) return;
-    const families = await listNativeEngines(AbortSignal.timeout(3000));
     if (useVoicePrefs.getState().pipeline) return;
-    const installed = new Set(families.flatMap((f) => f.variants.filter((v) => v.installed && v.runnable).map((v) => v.id)));
-    const next = nativeFirst(DEFAULT_PIPELINE_CONFIG, { webgpu, installed });
+    const variants = (await listNativeEngines(AbortSignal.timeout(3000))).flatMap((f) => f.variants);
+    if (useVoicePrefs.getState().pipeline) return;
+    const installed = new Set(variants.filter((v) => v.installed && v.runnable).map((v) => v.id));
+    let next = nativeFirst(DEFAULT_PIPELINE_CONFIG, { webgpu, installed });
+    if (variants.find((v) => v.id === next.tts.variant)?.runnable === false) next = chooseFamily(next, "tts", "kokoro");
     if (next !== DEFAULT_PIPELINE_CONFIG) seedPipelineEngines(next);
   } catch (e) { log.debug("warmup", "native defaults skipped:", e); }
 }

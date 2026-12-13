@@ -88,14 +88,15 @@ export function switchNotice(lang: LanguageCode, changes: readonly EngineChange[
   ];
 }
 
-/** The selected native engines the agent lists as not downloaded, each with
- *  the name of what a call uses instead (null: nothing speaks the language).
+/** The selected native engines the agent lists as not downloaded and able to
+ *  run here (one that cannot is not worth a download), each with the name of
+ *  what a call uses instead (null: nothing speaks the language).
  *  None while the agent's catalog is unknown. O(variants). */
 export function missingEngines(c: PipelineConfig, catalog?: NativeCatalog): { stage: Stage; id: string; standIn: string | null }[] {
-  const listed = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.installed] as const)));
+  const listed = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.runnable !== false && !v.installed] as const)));
   return (["stt", "tts"] as const).flatMap((stage) => {
     const id = c[stage].variant;
-    if (!isNativeVariant(id) || listed.get(id) !== false) return [];
+    if (!isNativeVariant(id) || !listed.get(id)) return [];
     const standIn = stage === "stt" ? "whisper" : browserTtsFallback(c.language);
     return [{ stage, id, standIn: standIn && (variantInfo(standIn)?.family.name ?? standIn) }];
   });
