@@ -13,7 +13,7 @@ import { useVoicePrefs } from "../prefs.ts";
 
 /** The defaults with restricted-license models allowed, for tests that pick one. */
 const OPEN: PipelineConfig = { ...DEFAULT_PIPELINE_CONFIG, allowRestricted: true };
-// Languages whose voice engine is not in the catalog yet: Arabic waits for MOSS-TTS-Nano.
+// Languages no voice engine speaks yet: MOSS-TTS-Nano, the Arabic default, has no Arabic voice (en and zh only).
 const NO_VOICE_YET = new Set<string>(["ar"]);
 
 test("empty / garbage input → defaults", () => {
@@ -282,6 +282,7 @@ test("pickCompatible: MOSS-TTS-Nano stays in the languages it has a voice for an
   const moss = chooseVariant(OPEN, "tts", "moss-tts-nano");
   for (const lang of ["en", "zh"] as const) assert.equal(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
   for (const lang of ["es", "uk", "ru", "ja"] as const) assert.notEqual(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
+  assert.deepEqual(pickCompatible(moss, "ar").unsupported, ["tts"]);
 });
 
 // ── restricted licenses ──────────────────────────────────────────────────────

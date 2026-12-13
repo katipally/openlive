@@ -333,7 +333,9 @@ reference runtime's loop: the text is cut into chunks of at most 75 tokens, each
 with the voice's reference codes, then one global `decode_step` and one in-graph
 sampled frame (16 codes, 12.5 Hz) per frame until the graph stops it or 375 frames, each
 frame going through the codec's streaming decode as it comes. The 48 kHz stereo comes out
-as 48 kHz mono, sent as `x-sample-rate` says; there is no speed control. A voice is a
+as 48 kHz mono, sent as `x-sample-rate` says; there is no speed control (`speed: false` on its
+`TTS_FAMILIES` entry), and, like Phonon, it is `agentOnly`: where the agent cannot run it, a
+browser voice stands in (`asRun` in `models.ts`). A voice is a
 reference clip, not a style: the model's own prompts ship as codes in its manifest, and a
 voice of ours is a `bundled` wav in `services/agent/voices/` (copied beside `agent.mjs` by
 `pack-agent.cjs`, read in place), encoded once by the codec's encoder (the first 20 s) and

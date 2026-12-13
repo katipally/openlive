@@ -313,7 +313,7 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
   },
   // The agent only (770 MB of weights). It clones a reference clip, so it speaks the languages it has a voice
   // for (native-models.ts MOSS_VOICES), and those are what is listed here.
-  { id: "moss", stage: "tts", name: "MOSS-TTS-Nano", native: true, note: "Apache 2.0", variants: one("moss-tts-nano", langs("en zh")), defaultVariant: "moss-tts-nano" },
+  { id: "moss", stage: "tts", name: "MOSS-TTS-Nano", native: true, note: "Apache 2.0", variants: one("moss-tts-nano", langs("en zh")), defaultVariant: "moss-tts-nano", agentOnly: true, speed: false },
 ];
 
 const FAMILIES: Record<Stage, EngineFamilyInfo[]> = { stt: STT_FAMILIES, tts: TTS_FAMILIES };
@@ -377,7 +377,8 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   ko: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
   uk: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
   ru: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
-  // The MOSS-TTS-Nano engine lands on another branch; until then no variant has this id.
+  // MOSS-TTS-Nano is the intended voice, but it has no Arabic voice yet (en and zh only), so no
+  // engine speaks Arabic and replies show as text until one does.
   ar: { stt: "nemotron-3.5-160ms-int8", tts: "moss-tts-nano" },
 };
 
