@@ -12,7 +12,7 @@ import { modelInstalled, modelDiskBytes, synthesize, unloadEngine, VOICE_MODEL_D
 import { NATIVE_ENGINES, NATIVE_FAMILIES, nativeEngine, onOrt, engineInstalled, engineDiskBytes, engineDir, downloadEngine, langCode, speakable, type EngineVoice, type NativeEngine } from "./native-models.js";
 import { pcmBytes, pcmFromBytes, SAMPLE_RATE } from "./pcm.js";
 import { benchState, rebench, speak, transcribe, unloadNative } from "./native.js";
-import { accelStatus, currentDevice, providersFor, setOverride, type Override } from "./accel.js";
+import { accelFor, accelStatus, currentDevice, providersFor, setOverride, type Override } from "./accel.js";
 import { ortProbe, threadsFor, tier } from "./device.js";
 import { enroll, forgetVoiceprint, SPEAKER_MODEL, verify, voiceprintStatus } from "./voiceprint.js";
 import { ADDRESSEE_MODEL, addresseeStatus, deleteLog, judge, labelJudgment } from "./addressee.js";
@@ -400,6 +400,7 @@ async function nativeTts(body: { engine?: string; text?: string; voice?: string;
 
   let out!: ReadableStreamDefaultController<Uint8Array>;
   const audio = new ReadableStream<Uint8Array>({ start: (ctrl) => { out = ctrl; }, cancel: () => job.cancel() });
+  const ranOn = accelFor(e).provider;
   const job = speak(e, text, voice, speed, (s) => { try { out.enqueue(pcmBytes(s)); } catch { /* client gone */ } }, lang ?? undefined);
   if (signal.aborted) job.cancel();
   else signal.addEventListener("abort", job.cancel, { once: true });
@@ -411,6 +412,8 @@ async function nativeTts(body: { engine?: string; text?: string; voice?: string;
     const sampleRate = await job.started;
     return new Response(audio, { headers: { "Content-Type": "application/octet-stream", "x-sample-rate": String(sampleRate) } });
   } catch (err) {
-    return Response.json({ error: String((err as Error)?.message ?? err) }, { status: 500 });
+    const message = String((err as Error)?.message ?? err);
+    // A load that failed on the CPU fails again; one that failed on an accelerator retired it, so a retry runs on the CPU.
+    return ranOn === "cpu" ? Response.json({ error: "engine-failed", message }, { status: 409 }) : Response.json({ error: message }, { status: 500 });
   }
 }

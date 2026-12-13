@@ -443,8 +443,8 @@ function ProfileManager({ profiles, onChange }: { profiles: VoiceProfile[]; onCh
     } catch (e) { toast(`Import failed: ${String((e as Error)?.message ?? e)}`); }
   };
 
-  // Deferred behind an Undo toast. The speaking voice only falls back to Kokoro
-  // once the delete lands, read fresh then: it may have changed in the meantime.
+  // Deferred behind an Undo toast. The speaking voice only falls back to the language's
+  // default engine once the delete lands, read fresh then: it may have changed in the meantime.
   const remove = (p: VoiceProfile) => {
     if (clip?.id === p.id) setClip(null);
     deferDelete(`voice:${p.id}`, `Deleted “${p.name}”`, async () => {

@@ -7,7 +7,7 @@ import { cueTone, type HoldCue } from "./holdCue";
 import { holdVerdict, micWaitMs } from "./holdLive";
 import { perf } from "./perf";
 import { capturePart, nextCaptureReply } from "./ttsCapture";
-import { loadPipelineConfig, variantInfo } from "./pipelineConfig";
+import { familyInfo, loadPipelineConfig, variantInfo } from "./pipelineConfig";
 import type { LanguageCode } from "@openlive/shared";
 import { compileLexicon, type Lexicon } from "@openlive/shared/speech/lexicon";
 import { normalizeAligned } from "@openlive/shared/speech/normalize";
@@ -129,7 +129,8 @@ type Job = { text: string; epoch: number; chars: number; sec: number };
 type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null };
 const voiceNow = (): ReplyVoice => {
   const { tts, language, pronunciations } = loadPipelineConfig();
-  return { engine: tts.variant, family: tts.family, voice: tts.voice, speed: tts.speed, lang: language, lexicon: compileLexicon(pronunciations, language) };
+  const speed = familyInfo("tts", tts.family)?.speed === false ? 1 : tts.speed;
+  return { engine: tts.variant, family: tts.family, voice: tts.voice, speed, lang: language, lexicon: compileLexicon(pronunciations, language) };
 };
 
 /** `b`, heard after `a`'s `aSamples` of audio, joined onto it. */

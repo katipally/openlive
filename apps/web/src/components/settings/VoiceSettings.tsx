@@ -143,9 +143,13 @@ function VoicePicker() {
 /** Speaking speed for every voice; applies from the next reply. */
 function SpeakingSpeed() {
   const [cfg, save] = usePipeline();
+  const fixed = familyInfo("tts", cfg.tts.family)?.speed === false;
   return (
-    <Slider label="Speaking speed" value={cfg.tts.speed} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`}
-      onChange={(speed) => save({ ...cfg, tts: { ...cfg.tts, speed } })} />
+    <div className="flex flex-col gap-1.5">
+      <Slider label="Speaking speed" value={fixed ? 1 : cfg.tts.speed} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`} disabled={fixed}
+        onChange={(speed) => save({ ...cfg, tts: { ...cfg.tts, speed } })} />
+      {fixed && <p className="text-caption text-faint">This voice has a fixed pace.</p>}
+    </div>
   );
 }
 

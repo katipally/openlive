@@ -330,6 +330,14 @@ describe("POST /tts (native)", () => {
     } finally { ort.loads = true; }
   });
 
+  it("answers a load that failed on the CPU as lasting, so the client's stand-in takes over once", async () => {
+    install("kitten");
+    speak.mockImplementationOnce(() => ({ started: Promise.reject(new Error("could not load")), done: Promise.reject(new Error("could not load")), cancel: vi.fn() }));
+    const res = await tts({ engine: "kitten", text: "Hi." });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "engine-failed", message: "could not load" });
+  });
+
   it("leaves the cloned-voice path on the same route unchanged", async () => {
     const res = await tts({ text: "hi", profileId: "x" });
     expect(res.status).toBe(409);

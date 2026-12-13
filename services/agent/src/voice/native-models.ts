@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import { extract } from "tar";
 import unbzip2 from "unbzip2-stream";
 import { DATA_DIR } from "@openlive/db";
+import { PHONON_DECODER, PHONON_REPO, PHONON_REVISION, PHONON_TOKENIZER_FILES, PHONON_VARIANTS, PHONON_VOICES, PHONON_VOICE_BYTES, withSidecar } from "@openlive/shared/speech/phonon";
 import { SAMPLE_RATE } from "./pcm.js";
 import type { Accel } from "./accel.js";
 import { flattenKokoroStyles } from "./kokoro-style.js";
@@ -22,8 +23,8 @@ import { log } from "../log.js";
  *  embedding model (addressee.ts). */
 export type EngineKind = "asr" | "tts" | "speaker" | "addressee";
 /** How sherpa builds and runs a variant: sherpaConfig below, native-worker.ts.
- *  "supertonic" and "addressee" run on onnxruntime-node instead (onOrt). */
-export type ModelType = "online-transducer" | "nemo-transducer" | "moonshine" | "canary" | "pocket" | "kitten" | "kokoro" | "vits" | "matcha" | "supertonic" | "speaker" | "addressee";
+ *  "supertonic", "phonon" and "addressee" run on onnxruntime-node instead (onOrt). */
+export type ModelType = "online-transducer" | "nemo-transducer" | "moonshine" | "canary" | "pocket" | "kitten" | "kokoro" | "vits" | "matcha" | "supertonic" | "phonon" | "speaker" | "addressee";
 export type Quality = "fastest" | "fast" | "balanced" | "best";
 /** `lang` is ISO 639-1; `espeak` is the phonemizer voice a kokoro speaker reads with. */
 export interface EngineVoice { id: string; name: string; lang?: string; gender?: "female" | "male"; sid?: number; wav?: string; espeak?: string }
@@ -290,6 +291,18 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
       files: ["model-steps-3.onnx", "tokens.txt", ESPEAK, "vocos-22khz-univ.onnx"], voices: [{ id: "ljspeech", name: "Linda", lang: "en", gender: "female", sid: 0 }],
     },
   ]),
+  // Gradium's Phonon 31M, run on onnxruntime-node (speech/phonon.ts) from the export's
+  // Hugging Face revision. The flow model comes in two builds, one for the CPU and
+  // one for an accelerator (the worker picks by provider), the decoder in one.
+  // Sizes verified 2026-12-13 against the repo tree at that revision.
+  family("phonon", "tts", "Phonon", [
+    {
+      id: "phonon-31m-en", type: "phonon", name: "Phonon 31M", url: `https://huggingface.co/${PHONON_REPO}/resolve/${PHONON_REVISION}`,
+      sizeBytes: 39_093_385 + 21_668_170 + 43_703_959 + 171_445 + PHONON_VOICES.length * PHONON_VOICE_BYTES, quality: "balanced", languages: ["en"], license: "Apache-2.0",
+      files: [...Object.values(PHONON_VARIANTS).flatMap((v) => withSidecar(v.flow)), ...withSidecar(PHONON_DECODER), ...PHONON_TOKENIZER_FILES, ...PHONON_VOICES.map((v) => v.file)],
+      voices: PHONON_VOICES.map(({ id, name, gender }) => ({ id, name, lang: "en", gender })),
+    },
+  ]),
   // The voiceprint's speaker embedding model (voiceprint.ts), chosen by tools/voiceprint.
   family("voiceprint", "speaker", "Voiceprint", [
     {
@@ -342,7 +355,7 @@ for (const e of NATIVE_ENGINES) {
 }
 
 /** Runs on onnxruntime-node rather than sherpa-onnx (device.ts probes each runtime's providers). */
-export const onOrt = (e: NativeEngine) => e.type === "supertonic" || e.type === "addressee";
+export const onOrt = (e: NativeEngine) => e.type === "supertonic" || e.type === "phonon" || e.type === "addressee";
 
 export const engineInstalled = (e: NativeEngine) => e.files.every((f) => existsSync(join(engineDir(e.id), f)));
 
@@ -412,7 +425,7 @@ export function sherpaConfig(e: NativeEngine, { provider, numThreads }: Accel): 
     case "vits": return { model: { vits: { model: f(/\.onnx$/), tokens, dataDir, lexicon: f(/^lexicon\.txt$/) }, numThreads, provider }, ruleFsts: all(/\.fst$/), maxNumSentences: 1 };
     case "matcha": return { model: { matcha: { acousticModel: f(/^model/), vocoder: f(/^vocos/), tokens, dataDir }, numThreads, provider }, maxNumSentences: 1 };
     // Not sherpa's: native-worker.ts loads it on onnxruntime-node.
-    case "supertonic": case "addressee": return { dir, numThreads, provider };
+    case "supertonic": case "phonon": case "addressee": return { dir, numThreads, provider };
     case "speaker": return { model: f(/\.onnx$/), numThreads, provider, debug: 0 };
   }
 }

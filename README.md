@@ -97,14 +97,14 @@ What every mode is built on, the ears, mouth and eyes:
 - **On-device voice loop.** Silero VAD, speech to text, Smart-Turn end-of-turn,
   and text to speech, all on this machine. Speech to text is Whisper on WebGPU, or
   a native engine: Nemotron (transcribes while you talk), Parakeet, Moonshine or
-  Canary. Text to speech is Kokoro (28 voices, light), Supertonic (10 voices,
-  44.1 kHz), or a native Pocket TTS, Kitten TTS, Piper, Kokoro (CPU) or Matcha that
-  starts speaking before the sentence is done. Each native engine comes in variants
+  Canary. Text to speech is Phonon (12 voices, the default for English), Kokoro
+  (28 voices, light), Supertonic (10 voices, 44.1 kHz), or a native Pocket TTS, Kitten TTS,
+  Piper, Kokoro (CPU) or Matcha that starts speaking before the sentence is done. Each native engine comes in variants
   (size, precision, latency, voice), picked from its Model menu in Settings > Speech engine
   and downloaded on demand; they run in the local agent service, on the CPU or an
   accelerator it measures faster on your machine, and fall back to Whisper or the
-  browser voice for the language when missing. On the desktop, Supertonic can run
-  there too, on your GPU, with the browser's Supertonic as its fallback.
+  browser voice for the language when missing (Kokoro, for Phonon). On the desktop,
+  Supertonic can run there too, on your GPU, with the browser's Supertonic as its fallback.
 - **Twelve languages.** English, Spanish, French, German, Italian, Portuguese, Hindi,
   Chinese, Japanese, Korean, Ukrainian or Russian, picked once in Settings > Voice. Every stage and the
   reply follow it. Engines that don't speak it are greyed out, and switching
@@ -413,9 +413,9 @@ it went.
 
 ```
 mic ─▶ VAD ─▶ streaming STT ─▶ end-of-turn ─▶ your AI ──────────▶ streaming TTS ─▶ speaker
-     (Silero)  (Whisper or      (Smart-Turn)  (BYO model, or a     (Kokoro / Supertonic /
-               native engines)      ▲          coding agent over    Pocket / Kitten /
-                camera / screen ────┘          ACP on local stdio)  your cloned voice)
+     (Silero)  (Whisper or      (Smart-Turn)  (BYO model, or a     (Phonon / Kokoro /
+               native engines)      ▲          coding agent over    Supertonic / Pocket /
+                camera / screen ────┘          ACP on local stdio)  Kitten / your voice)
                 frames (vision)
 ```
 
@@ -446,7 +446,8 @@ Agents if needed), and start a call. Missed something? Settings > About > **Show
 around again** plays it all again. The first Start asks before the voice models download from
 Hugging Face, with their size (roughly 200 MB with Kokoro, more with
 Supertonic, a bigger Whisper or WebGPU's full-precision weights), and they are
-cached after that. A voice or language switched mid-call, a voice preview or a
+cached after that. Phonon, the English default, is a separate download of about 108 MB
+in the desktop app, offered in the same place; until it is there, Kokoro speaks. A voice or language switched mid-call, a voice preview or a
 clip to transcribe asks the same way, in place, before anything more downloads.
 
 **Build it from source:**

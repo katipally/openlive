@@ -8,6 +8,7 @@
 
 import { LANGUAGE_CODES, type LanguageCode } from "@openlive/shared";
 import type { LexiconEntry } from "@openlive/shared/speech/lexicon";
+import { PHONON_DEFAULT_VOICE, PHONON_VOICES } from "@openlive/shared/speech/phonon";
 import { useVoicePrefs } from "../prefs";
 
 export type WhisperSize = "tiny" | "base" | "small" | "large-v3-turbo";
@@ -49,7 +50,7 @@ export interface PipelineConfig {
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   language: "en",
   stt: { family: "whisper", variant: "whisper", variants: { whisper: "whisper" }, whisperSize: "base" },
-  tts: { family: "kokoro", variant: "kokoro", variants: { kokoro: "kokoro" }, voice: "af_heart", speed: 1 },
+  tts: { family: "phonon", variant: "phonon-31m-en", variants: { phonon: "phonon-31m-en" }, voice: PHONON_DEFAULT_VOICE, speed: 1 },
   // Backchannels are off by default: they are new to the call (tools/converse measures them).
   turn: { engine: "smart-turn", threshold: 0.5, holdMs: 4000, backchannels: false },
   vad: { model: "v6", speechThreshold: 0.5, redemptionMs: 550 },
@@ -157,6 +158,12 @@ export const KITTEN_VOICES: VoiceOption[] = ([
   ["hugo", "Male"], ["rosie", "Female"], ["leo", "Male"], ["kiki", "Female"],
 ] as const).map(([id, gender]) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), accent: "American", gender }));
 
+// Phonon's curated voices (speech/phonon.ts), as the agent lists them. A voice
+// is a precomputed style: each reads English whatever its own accent.
+export const PHONON_VOICE_OPTIONS: VoiceOption[] = PHONON_VOICES.map((v) => ({
+  id: v.id, name: v.name, accent: v.accent, gender: v.gender === "female" ? "Female" : "Male",
+}));
+
 // ── engine families ──────────────────────────────────────────────────────────
 // Whisper, Kokoro, Supertonic run in the browser (one variant each, its id the
 // family's); the rest run on the local agent, which lists the same families
@@ -187,6 +194,10 @@ export interface EngineFamilyInfo {
   defaultVoice?: string;
   /** A browser engine the agent can also run on this computer, once downloaded there (models.ts agentCopy). */
   onAgent?: true;
+  /** A native engine with no browser build: without the agent, or where it cannot run it, a browser voice stands in (models.ts asRun). */
+  agentOnly?: true;
+  /** false: the voice has a fixed pace; the speaking speed does not reach it. */
+  speed?: false;
 }
 
 const ALL = LANGUAGE_CODES;
@@ -295,6 +306,10 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
     defaultVariant: "kokoro-multi-v1_0",
   },
   { id: "matcha", stage: "tts", name: "Matcha", native: true, note: "Apache 2.0", variants: one("matcha-en-ljspeech", EN), defaultVariant: "matcha-en-ljspeech" },
+  {
+    id: "phonon", stage: "tts", name: "Phonon", native: true, note: "Apache 2.0", variants: one("phonon-31m-en", EN), defaultVariant: "phonon-31m-en",
+    voices: PHONON_VOICE_OPTIONS, defaultVoice: PHONON_DEFAULT_VOICE, agentOnly: true, speed: false,
+  },
 ];
 
 const FAMILIES: Record<Stage, EngineFamilyInfo[]> = { stt: STT_FAMILIES, tts: TTS_FAMILIES };
@@ -346,7 +361,7 @@ export function languageSupport(target: PipelineConfig | string, lang: LanguageC
  *  Kokoro in the browser is English only, and nothing speaks Japanese or
  *  Korean but Supertonic. */
 export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
-  en: { stt: "parakeet-0.6b-v2-int8", tts: "kokoro" },
+  en: { stt: "parakeet-0.6b-v2-int8", tts: "phonon-31m-en" },
   es: { stt: "parakeet-0.6b-v3-int8", tts: "kokoro-multi-v1_0" },
   fr: { stt: "parakeet-0.6b-v3-int8", tts: "kokoro-multi-v1_0" },
   de: { stt: "parakeet-0.6b-v3-int8", tts: "piper-de_DE-thorsten-medium-int8" },
@@ -359,6 +374,11 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   uk: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
   ru: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
 };
+
+/** Whether the settings offer Phonon once: an English session on Kokoro, on a
+ *  computer whose agent (`catalog`) can run it. A saved engine is never moved to it. Pure. */
+export const offerPhonon = (c: PipelineConfig, catalog?: NativeCatalog): boolean =>
+  c.language === "en" && c.tts.family === "kokoro" && !!catalog?.some((f) => f.variants.some((v) => v.id === "phonon-31m-en" && v.runnable !== false));
 
 /** The in-browser voice that stands in for a failed native or cloned one in
  *  `lang`, or null when none speaks it. Pure. */
@@ -409,7 +429,7 @@ export function chooseFamily(c: PipelineConfig, stage: Stage, family: string): P
 }
 
 /** What the agent says about its engines, as far as picking one needs. */
-export type NativeCatalog = readonly { variants: readonly { id: string; installed: boolean }[] }[];
+export type NativeCatalog = readonly { variants: readonly { id: string; installed: boolean; runnable?: boolean }[] }[];
 export interface EngineChange { stage: Stage; from: string; to: string; needsDownload: boolean }
 
 /**
@@ -434,9 +454,11 @@ export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: 
     const family = familyInfo(stage, c[stage].family);
     const browser = stage === "stt" ? "whisper" : browserTtsFallback(lang);
     const recommended = LANGUAGE_DEFAULTS[lang][stage];
+    // Phonon is the default, not a pick: leaving English lands where Kokoro in the browser did.
+    const fromNative = isNativeVariant(cur) && family?.id !== "phonon";
     const candidates = [
       ...(family ? [defaultVariant(family, lang, c.allowRestricted), ...family.variants.map((v) => v.id)] : []),
-      ...(isNativeVariant(cur) ? [recommended, browser] : [browser, recommended]),
+      ...(fromNative ? [recommended, browser] : [browser, recommended]),
       ...FAMILIES[stage].filter((f) => f.native).flatMap((f) => f.variants.map((v) => v.id)),
     ].filter((id): id is string => !!id && speaks(id, lang) && permitted(c, id));
     const to = candidates.find(ready) ?? candidates[0];

@@ -840,11 +840,11 @@ The Values cells link here for the long lists.
 
 ### Text-to-speech families
 
-`kokoro`, `supertonic`, `clone`, `pocket`, `kitten`, `piper`, `kokoro-native`, `matcha`
+`kokoro`, `supertonic`, `clone`, `pocket`, `kitten`, `piper`, `kokoro-native`, `matcha`, `phonon`
 
 ### Voice engine families
 
-`nemotron`, `nemotron-3.5`, `parakeet`, `moonshine`, `canary`, `pocket`, `kitten`, `piper`, `kokoro-native`, `supertonic`, `matcha`, `voiceprint`, `addressee`
+`nemotron`, `nemotron-3.5`, `parakeet`, `moonshine`, `canary`, `pocket`, `kitten`, `piper`, `kokoro-native`, `supertonic`, `matcha`, `phonon`, `voiceprint`, `addressee`
 
 ### Acceleration providers
 

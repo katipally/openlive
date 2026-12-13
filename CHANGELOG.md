@@ -25,6 +25,14 @@ Releases before 0.1.9 predate this file — see the
 - **Settings > Chat no longer scans other agents just to count your chats.**
 ### Fixed
 - **Kokoro keeps one voice through a whole reply.** In the browser and in the native Kokoro engine the voice could change character a few sentences in, because Kokoro picks its voice style by how long each spoken piece is. Every piece now uses the same style, so af_heart and the other Kokoro voices sound the same from the first word to the last. The native Kokoro voice file is adjusted once, in place, the first time it is used after updating. (#67)
+### Added
+- **Phonon 31M is the new default English voice.** Gradium's small speech model streams from
+  the first 80 ms, with 12 voices (Harper is the default), and runs in the desktop app's agent on
+  your CPU or GPU, whichever it measures faster. It is a separate download of about 108 MB, asked
+  for with the other voice models; until it is there, Kokoro speaks. A voice you already picked
+  stays as it is. If you never picked one, you move to Phonon too (Kokoro speaks until it
+  downloads), and Settings > Speech engine offers Phonon once to English users on Kokoro. On a
+  computer that cannot run it, Kokoro stays the voice.
 
 ## [0.4.2] - 2026-11-21
 

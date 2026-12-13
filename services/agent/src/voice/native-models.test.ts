@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { HEAD } from "@openlive/shared/speech/addressee-head";
+import { PHONON_VOICES } from "@openlive/shared/speech/phonon";
 import { dirname, join } from "node:path";
 
 // DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
@@ -52,6 +53,19 @@ describe("native engine catalog", () => {
     expect(["Apache-2.0", "CC-BY-4.0", "MIT"]).toContain(e!.license);
   });
 
+  it("gives Phonon one English variant on onnxruntime, pinned to its revision, with both flow builds and every voice's file", () => {
+    const e = m.nativeEngine("phonon-31m-en")!;
+    expect([e.family, e.kind, e.type, e.license, e.languages]).toEqual(["phonon", "tts", "phonon", "Apache-2.0", ["en"]]);
+    expect(m.onOrt(e)).toBe(true);
+    expect(e.url).toMatch(/\/onnx-community\/phonon-31m-en-ONNX\/resolve\/[0-9a-f]{40}$/);
+    for (const graph of ["onnx/model_int8.onnx", "onnx/model_q4f16.onnx", "onnx/mimi_decoder.onnx"]) expect(e.files).toEqual(expect.arrayContaining([graph, `${graph}_data`]));
+    expect(e.files).toEqual(expect.arrayContaining(["tokenizer.json", "tokenizer_config.json"]));
+    expect(e.voices!.map((v) => v.id)).toEqual(PHONON_VOICES.map((v) => v.id));
+    for (const v of PHONON_VOICES) expect(e.files).toContain(v.file);
+    expect(e.voices!.every((v) => v.lang === "en")).toBe(true);
+    expect(e.sizeBytes).toBe(39_093_385 + 21_668_170 + 43_703_959 + 171_445 + 12 * 256_000);
+  });
+
   it("gives the side talk check one sentence embedding model on onnxruntime, its tokenizer, and every app language", () => {
     const [e, ...rest] = m.NATIVE_ENGINES.filter((x) => x.kind === "addressee");
     expect(rest).toEqual([]);
@@ -63,7 +77,7 @@ describe("native engine catalog", () => {
   });
 
   it("groups variants into families of one kind", () => {
-    expect(m.NATIVE_FAMILIES.map((f) => f.id)).toEqual(["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee"]);
+    expect(m.NATIVE_FAMILIES.map((f) => f.id)).toEqual(["nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary", "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "phonon", "voiceprint", "addressee"]);
     // Supertonic is the browser's voice, run here; not a pick of its own.
     expect(m.NATIVE_FAMILIES.filter((f) => f.browser).map((f) => [f.id, f.browser])).toEqual([["supertonic", "supertonic"]]);
     for (const f of m.NATIVE_FAMILIES) {
@@ -166,6 +180,7 @@ describe("sherpaConfig", () => {
     expect(cfg("piper-zh_CN-xiao_ya-medium-int8").ruleFsts.split(",")).toHaveLength(3);
     expect(cfg("matcha-en-ljspeech").model.matcha.vocoder).toBe(join(dir("matcha-en-ljspeech"), "vocos-22khz-univ.onnx"));
     expect(cfg("supertonic-3")).toEqual({ dir: dir("supertonic-3"), provider: "cpu", numThreads: 2 });
+    expect(cfg("phonon-31m-en")).toEqual({ dir: dir("phonon-31m-en"), provider: "cpu", numThreads: 2 });
     expect(cfg("addressee-mpnet-multi-int8")).toEqual({ dir: dir("addressee-mpnet-multi-int8"), provider: "cpu", numThreads: 2 });
   });
 

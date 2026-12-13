@@ -95,7 +95,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Speech-to-text", keywords: `stt whisper model size transcription speech recognition engine streaming native download variant latency runs on cpu coreml cuda directml accelerator threads benchmark ${engineWords(STT_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-stt" },
   { label: "Turn-taking", keywords: "smart-turn end of turn detector silence timeout threshold mid-thought hold", tab: "engine", anchor: "set-engine-stage-turn" },
   { label: "Side talk", keywords: "experimental addressee talking to someone else other people room ignore not for me not for you device directed family kids phone call aside shadow judge only judgment log train personal head", tab: "engine", anchor: "set-engine-side-talk", reveal: "set-engine-stage-turn" },
-  { label: "Text-to-speech", keywords: `tts kokoro supertonic pocket kitten engine native download variant runs on cpu coreml cuda directml accelerator threads benchmark license restricted non-commercial allow locked ${engineWords(TTS_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-tts" },
+  { label: "Text-to-speech", keywords: `tts phonon kokoro supertonic pocket kitten engine native download variant runs on cpu coreml cuda directml accelerator threads benchmark license restricted non-commercial allow locked ${engineWords(TTS_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-tts" },
   { label: "This device", keywords: "hardware cpu gpu cores ram memory tier performance accelerator coreml cuda directml", tab: "engine", anchor: "set-engine-device" },
   { label: "Reset speech engine", keywords: "defaults pipeline", tab: "engine", anchor: "set-engine-reset" },
 
