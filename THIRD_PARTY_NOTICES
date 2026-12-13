@@ -125,6 +125,23 @@ Apache License 2.0, Hugging Face; pull request 1825, modeling_gradium_phonon_tts
                                              outputs, the byte-fallback encoder and the
                                              text splitting
 
+────────────────────────────────────────────────────────────────────────────
+MOSS-TTS-Nano (https://github.com/OpenMOSS/MOSS-TTS-Nano)
+Ported in the MOSS-TTS-Nano voice (Apache-2.0, as is the model it runs):
+  packages/shared/src/speech/moss.ts            the generation loop, the request rows, the text
+                                                chunking and the streaming codec decode
+                                                (ort_cpu_runtime.py, onnx_tts_runtime.py)
+  packages/shared/src/speech/sentencepiece.ts   reads the model's tokenizer.model
+
+The weights, OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX and
+OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX on Hugging Face, are Apache-2.0 too.
+They are downloaded on request, not shipped. The LICENSE file of MOSS-TTS-Nano
+fills the license text's appendix line with "Copyright 2026 OpenMOSS Team, Fudan
+University, SII and MOSI"; the MOSS-Audio-Tokenizer repository
+(https://github.com/OpenMOSS/MOSS-Audio-Tokenizer) carries the same text with
+"Copyright 2025". The README of MOSS-TTS-Nano still says the repository is not yet
+licensed; its LICENSE file is the license.
+
 Apache License 2.0, as published with each of these projects (the copyright
 holders are named in their own repositories):
 

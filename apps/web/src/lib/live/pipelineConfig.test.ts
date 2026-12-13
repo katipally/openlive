@@ -278,13 +278,19 @@ test("pickCompatible: from native engines, every curated language, with and with
   assert.equal(pickCompatible(native, "fr", withV3).cfg.stt.variant, "parakeet-0.6b-v3-int8");
 });
 
+test("pickCompatible: MOSS-TTS-Nano stays in the languages it has a voice for and gives way in the rest", () => {
+  const moss = chooseVariant(OPEN, "tts", "moss-tts-nano");
+  for (const lang of ["en", "zh"] as const) assert.equal(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
+  for (const lang of ["es", "uk", "ru", "ja"] as const) assert.notEqual(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
+});
+
 // ── restricted licenses ──────────────────────────────────────────────────────
 
 test("restricted: the audited catalog marks the non-open models and nothing a default leans on", () => {
   for (const id of ["pocket-int8", "clone", "piper-en_US-lessac-medium-int8", "piper-en_US-amy-medium-int8", "piper-es_AR-daniela-high-int8",
     "piper-fr_FR-tom-medium-int8", "piper-it_IT-paola-medium-int8", "piper-hi_IN-rohan-medium-int8", "piper-zh_CN-xiao_ya-medium-int8", "piper-zh_CN-huayan-medium"]) assert.ok(isRestricted(id), id);
   for (const id of ["supertonic", "kokoro", "whisper", "nemotron-en-160ms-int8", "nemotron-3.5-160ms-int8", "piper-de_DE-ramona-low-int8", "piper-de_DE-thorsten-medium-int8",
-    "piper-de_DE-kerstin-low-int8", "piper-en_US-libritts_r-medium-int8", "piper-fr_FR-siwis-low-int8", "piper-zh_CN-chaowen-medium-int8", "kitten-nano-int8", "matcha-en-ljspeech", "phonon-31m-en"]) assert.equal(isRestricted(id), false, id);
+    "piper-de_DE-kerstin-low-int8", "piper-en_US-libritts_r-medium-int8", "piper-fr_FR-siwis-low-int8", "piper-zh_CN-chaowen-medium-int8", "kitten-nano-int8", "matcha-en-ljspeech", "phonon-31m-en", "moss-tts-nano"]) assert.equal(isRestricted(id), false, id);
   for (const f of [...STT_FAMILIES, ...TTS_FAMILIES]) if (f.variants.some((v) => v.restricted)) assert.ok(f.restriction && f.licenseUrl, f.id);
   assert.equal(isRestricted(DEFAULT_PIPELINE_CONFIG.stt.variant) || isRestricted(DEFAULT_PIPELINE_CONFIG.tts.variant), false);
   for (const lang of LANGUAGE_CODES) {

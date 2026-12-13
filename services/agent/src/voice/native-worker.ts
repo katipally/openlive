@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { parentPort } from "node:worker_threads";
@@ -9,6 +9,7 @@ import type { ModelType } from "./native-models.js";
 import type { Provider } from "./device.js";
 import { Supertonic, type Ort } from "@openlive/shared/speech/supertonic";
 import { Phonon, phononEncoder, type Ort as PhononOrt, type TokenizerLike } from "@openlive/shared/speech/phonon";
+import { Moss, type MossOrt, type MossVoice } from "@openlive/shared/speech/moss";
 import { KEEP_S, trimSilence } from "@openlive/shared/speech/trim";
 import { tokenOnsets } from "@openlive/shared/speech/timing";
 
@@ -20,7 +21,8 @@ import { tokenOnsets } from "@openlive/shared/speech/timing";
 // Supertonic runs here too, on onnxruntime-node rather than sherpa, through
 // the synthesis the browser runs (@openlive/shared/speech/supertonic), and so
 // do Phonon (@openlive/shared/speech/phonon) and the side talk check's sentence
-// embedding model (addressee.ts).
+// embedding model (addressee.ts). MOSS-TTS-Nano (@openlive/shared/speech/moss) runs
+// here only: its weights are too big for the browser.
 // Every sherpa call that returns audio passes enableExternalBuffer false:
 // Electron's V8 memory cage rejects external buffers ("External buffers are
 // not allowed"), which only shows up in the packed app, not under plain Node.
@@ -172,6 +174,31 @@ async function phonon({ dir, provider, numThreads }: { dir: string; provider: Pr
     { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3 });
 }
 
+/** Loaded on first use, like Supertonic. */
+function moss({ dir, provider, numThreads }: { dir: string; provider: Provider; numThreads: number }): Promise<Moss> {
+  const ort = createRequire(import.meta.url)("onnxruntime-node") as MossOrt;
+  return Moss.load(ort, { json: async (f) => JSON.parse(await readFile(join(dir, f), "utf8")), bytes: async (f) => new Uint8Array(await readFile(join(dir, f))), model: async (f) => join(dir, f) },
+    { executionProviders: [ORT_EP[provider] ?? provider], intraOpNumThreads: numThreads, interOpNumThreads: 1, logSeverityLevel: 3 });
+}
+
+/** The voice of a reference clip: its codes from the engine dir's cache while the clip is unchanged,
+ *  else encoded from it (the first 20 s) and cached. The clip may sit in the read-only app bundle. */
+async function mossClip(m: Moss, wav: string, cache: string): Promise<MossVoice> {
+  const { size, mtimeMs } = await stat(wav), stamp = `${size}-${mtimeMs}`;
+  try {
+    const hit = JSON.parse(await readFile(cache, "utf8")) as { stamp: string; frames: number; codes: number[] };
+    if (hit.stamp === stamp) return { frames: hit.frames, codes: Int32Array.from(hit.codes) };
+  } catch { /* none yet, or unreadable: encode afresh */ }
+  const clip = sherpa.readWave(wav, false);
+  const voice = await m.encodeVoice(clip.samples, clip.sampleRate);
+  await mkdir(dirname(cache), { recursive: true }).then(() => writeFile(cache, JSON.stringify({ stamp, frames: voice.frames, codes: [...voice.codes] }))).catch(() => {});
+  return voice;
+}
+const mossVoice = (m: Moss, req: { config: object; voice?: string; wav?: string }) => {
+  const { voice, wav } = req;
+  return m.voice(voice!, wav ? () => mossClip(m, wav, join((req.config as { dir: string }).dir, "voices", `${voice}.codes.json`)) : undefined);
+};
+
 // Longer sentences are cut here: their start says who they are for, and the
 // encoder's cost grows with the square of their length.
 const MAX_TOKENS = 128;
@@ -205,6 +232,7 @@ async function sentences({ dir, provider, numThreads }: { dir: string; provider:
 async function create(op: WorkerRequest["op"], m: ModelRef): Promise<unknown> {
   if (m.type === "supertonic") return supertonic(m.config as Parameters<typeof supertonic>[0]);
   if (m.type === "phonon") return phonon(m.config as Parameters<typeof phonon>[0]);
+  if (m.type === "moss") return moss(m.config as Parameters<typeof moss>[0]);
   if (m.type === "addressee") return sentences(m.config as Parameters<typeof sentences>[0]);
   if (m.type === "speaker") return new sherpa.SpeakerEmbeddingExtractor(m.config);
   if (op === "tts") return sherpa.OfflineTts.createAsync(m.config);
@@ -351,6 +379,14 @@ async function speak(req: Extract<WorkerRequest, { op: "tts" }>): Promise<void> 
       }
       return;
     }
+    if (req.type === "moss") {
+      // Chunks of a few sentences, each streamed as the codec decodes it (moss.ts); no speed control.
+      const m = l.handle as Moss;
+      const voice = await mossVoice(m, req);
+      post({ id: req.id, type: "start", sampleRate: m.sampleRate });
+      await m.speak(req.text, voice, (pcm) => post({ id: req.id, type: "chunk", samples: pcm }, [pcm.buffer as ArrayBuffer]), () => cancelled.has(req.id));
+      return;
+    }
     const tts = l.handle as Tts;
     post({ id: req.id, type: "start", sampleRate: tts.sampleRate });
     // Pocket now and then babbles on for 3-10x its text, plain prose included
@@ -402,6 +438,11 @@ async function bench(req: Extract<WorkerRequest, { op: "bench" }>): Promise<Extr
       let n = 0;
       for await (const pcm of p.speak(req.text!, req.voice!)) { first ??= performance.now() - t0; n += pcm.length; }
       audioSec = n / p.sampleRate;
+    } else if (req.type === "moss") {
+      const m = handle as Moss;
+      let n = 0;
+      await m.speak(req.text!, await mossVoice(m, req), (pcm) => { first ??= performance.now() - t0; n += pcm.length; });
+      audioSec = n / m.sampleRate;
     } else if (req.text !== undefined) {
       const tts = handle as Tts;
       let n = 0;

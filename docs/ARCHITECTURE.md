@@ -278,8 +278,10 @@ and the worker stays warm for the tab's life.
 
 **Model licenses.** Settings → Speech engine shows each engine's on its card, and Piper's
 per voice in its Model menu. Silero VAD and Moonshine: MIT. Smart-Turn:
-BSD-2-Clause. Whisper, Kokoro (browser and CPU), Kitten TTS, Matcha and Phonon (with
-its ONNX export and voices): Apache 2.0 (Matcha's LJSpeech data is public domain). Supertonic, the default voice:
+BSD-2-Clause. Whisper, Kokoro (browser and CPU), Kitten TTS, Matcha, Phonon (with
+its ONNX export and voices) and MOSS-TTS-Nano: Apache 2.0 (Matcha's LJSpeech data is public
+domain; MOSS-TTS-Nano's license is the LICENSE file of its repository, whose README still
+calls it unlicensed). Supertonic, the default voice:
 [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE),
 which allows commercial use but forbids some uses. Parakeet and Canary: CC BY 4.0.
 Nemotron: NVIDIA Open Model License; Nemotron 3.5: OpenMDW-1.1. Pocket TTS: CC BY
@@ -323,6 +325,23 @@ is the default turn engine everywhere. The engine cards mark what is a poor
 pick here (`slowHere` in `engineMenu.ts`): a benchmarked real-time factor of 1
 or more, else a cloned voice on a low tier machine and Supertonic in a browser
 without WebGPU.
+
+**MOSS-TTS-Nano.** OpenMOSS's 100M voice cloning model, a native engine on
+onnxruntime-node (`type: "moss"` in `native-models.ts`, CPU only, agent only: its 770 MB
+of weights are too much for the browser). `packages/shared/src/speech/moss.ts` ports the
+reference runtime's loop: the text is cut into chunks of at most 75 tokens, each prefilled
+with the voice's reference codes, then one global `decode_step` and one in-graph
+sampled frame (16 codes, 12.5 Hz) per frame until the graph stops it or 375 frames, each
+frame going through the codec's streaming decode as it comes. The 48 kHz stereo comes out
+as 48 kHz mono, sent as `x-sample-rate` says; there is no speed control. A voice is a
+reference clip, not a style: the model's own prompts ship as codes in its manifest, and a
+voice of ours is a `bundled` wav in `services/agent/voices/` (copied beside `agent.mjs` by
+`pack-agent.cjs`, read in place), encoded once by the codec's encoder (the first 20 s) and
+cached as `voices/<id>.codes.json` in the engine dir, since the app bundle is read-only. The
+engine's languages are the ones it has a voice for (`MOSS_VOICES`), so `pickCompatible`
+gives way in any other, and a clip added in a new language adds it. Its two Hugging
+Face repos are pinned in `native-models.ts` and fetched file by file through the
+consented download, the codec's under `codec/`.
 
 **Supertonic on this computer.** On the desktop the agent can run Supertonic
 itself, on onnxruntime-node, with the synthesis the browser runs
@@ -376,7 +395,7 @@ sherpa-onnx models that the agent service downloads into `<home>/data/models/<id
 Settings → Speech engine. The catalog groups them in families of variants (size,
 precision, chunk latency, voice): Nemotron and Nemotron 3.5 (streaming),
 Parakeet, Moonshine and Canary for speech to text, Pocket TTS, Kitten TTS, Piper,
-Kokoro and Matcha for speech. Each variant lists the languages it speaks; a call
+Kokoro, Matcha and MOSS-TTS-Nano for speech. Each variant lists the languages it speaks; a call
 may name one (`lang`, ISO 639-1) and an engine that does not speak it refuses
 with `language-not-supported`. They run on the agent's CPU in worker threads,
 at most two loaded models per worker. Batch transcription and synthesis go through `/api/voice`, and speech

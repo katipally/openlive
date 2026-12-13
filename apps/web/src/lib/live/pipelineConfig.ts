@@ -311,6 +311,9 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
     id: "phonon", stage: "tts", name: "Phonon", native: true, note: "Apache 2.0", variants: one("phonon-31m-en", EN), defaultVariant: "phonon-31m-en",
     voices: PHONON_VOICE_OPTIONS, defaultVoice: PHONON_DEFAULT_VOICE, agentOnly: true, speed: false,
   },
+  // The agent only (770 MB of weights). It clones a reference clip, so it speaks the languages it has a voice
+  // for (native-models.ts MOSS_VOICES), and those are what is listed here.
+  { id: "moss", stage: "tts", name: "MOSS-TTS-Nano", native: true, note: "Apache 2.0", variants: one("moss-tts-nano", langs("en zh")), defaultVariant: "moss-tts-nano" },
 ];
 
 const FAMILIES: Record<Stage, EngineFamilyInfo[]> = { stt: STT_FAMILIES, tts: TTS_FAMILIES };

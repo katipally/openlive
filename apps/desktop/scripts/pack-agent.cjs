@@ -105,5 +105,9 @@ esbuild.build({
   const skills = path.join(outdir, "skills");
   fs.rmSync(skills, { recursive: true, force: true });
   fs.cpSync(path.join(root, "services/agent/skills"), skills, { recursive: true });
+  // The reference clips of the voices MOSS-TTS-Nano ships (bundledVoicesDir in native-models.ts); the folder exists once there is one.
+  const voices = path.join(outdir, "voices");
+  fs.rmSync(voices, { recursive: true, force: true });
+  if (fs.existsSync(path.join(root, "services/agent/voices"))) fs.cpSync(path.join(root, "services/agent/voices"), voices, { recursive: true });
   console.log("[pack-agent] wrote dist/agent/agent.mjs + native-worker.mjs + skills/");
 }).catch((e) => { console.error(e); process.exit(1); });

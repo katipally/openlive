@@ -99,7 +99,8 @@ What every mode is built on, the ears, mouth and eyes:
   a native engine: Nemotron (transcribes while you talk), Parakeet, Moonshine or
   Canary. Text to speech is Phonon (12 voices, the default for English), Kokoro
   (28 voices, light), Supertonic (10 voices, 44.1 kHz), or a native Pocket TTS, Kitten TTS,
-  Piper, Kokoro (CPU) or Matcha that starts speaking before the sentence is done. Each native engine comes in variants
+  Piper, Kokoro (CPU), Matcha or MOSS-TTS-Nano (voice cloning, 7 voices in English and
+  Chinese, about 760 MB) that starts speaking before the sentence is done. Each native engine comes in variants
   (size, precision, latency, voice), picked from its Model menu in Settings > Speech engine
   and downloaded on demand; they run in the local agent service, on the CPU or an
   accelerator it measures faster on your machine, and fall back to Whisper or the

@@ -5,7 +5,7 @@ import type { Duplex } from "node:stream";
 import { Worker } from "node:worker_threads";
 import { WebSocketServer } from "ws";
 import { join } from "node:path";
-import { engineDir, engineInstalled, langCode, nativeEngine, pinInstalledStyles, sherpaConfig, type EngineKind, type EngineVoice, type NativeEngine } from "./native-models.js";
+import { bundledVoicesDir, engineDir, engineInstalled, langCode, nativeEngine, pinInstalledStyles, sherpaConfig, type EngineKind, type EngineVoice, type NativeEngine } from "./native-models.js";
 import { accelFor, accelTimeoutMs, benchAudio, BENCH_TEXT, BENCH_TIMEOUT_TEXT, currentDevice, finishBench, markFailed, needsBench, providersFor, skipReason, startBench, type BenchResult } from "./accel.js";
 import { threadsFor, type Provider } from "./device.js";
 import { pcmFromBytes } from "./pcm.js";
@@ -54,6 +54,9 @@ function model(e: NativeEngine): ModelRef {
   const accel = accelFor(e);
   return { engine: e.id, type: e.type, config: sherpaConfig(e, accel), provider: accel.provider, chunkMs: e.latencyMs };
 }
+
+/** The reference clip of a voice: downloaded into the engine's dir, or shipped with the app. */
+const clipOf = (e: NativeEngine, v?: EngineVoice) => v?.wav ? join(engineDir(e.id), v.wav) : v?.bundled ? join(bundledVoicesDir(), v.bundled) : undefined;
 
 function send(e: NativeEngine, req: WorkerRequest, listener?: Listener, transfer: ArrayBuffer[] = []): void {
   lastUse = Date.now();
@@ -110,7 +113,7 @@ export function speak(e: NativeEngine, text: string, voice: EngineVoice, speed: 
   let onStart!: (rate: number) => void, onStartFail!: (err: Error) => void;
   const started = new Promise<number>((res, rej) => { onStart = res; onStartFail = rej; });
   const done = new Promise<void>((resolve, reject) => {
-    send(e, { op: "tts", id, ...model(e), text, speed, sid: voice.sid, wav: voice.wav && join(engineDir(e.id), voice.wav), espeak: voice.espeak, voice: voice.id, lang }, (ev) => {
+    send(e, { op: "tts", id, ...model(e), text, speed, sid: voice.sid, wav: clipOf(e, voice), espeak: voice.espeak, voice: voice.id, lang }, (ev) => {
       if (ev.type === "start") onStart(ev.sampleRate);
       else if (ev.type === "chunk") onChunk(ev.samples);
       // A job cancelled while still queued ends without ever starting.
@@ -175,7 +178,7 @@ export async function benchEngine(e: NativeEngine, providers: Provider[], numThr
   const results: BenchResult[] = [];
   const voice = e.voices?.[0];
   const input = e.kind === "tts"
-    ? { text: BENCH_TEXT, sid: voice?.sid, wav: voice?.wav && join(engineDir(e.id), voice.wav), espeak: voice?.espeak, voice: voice?.id }
+    ? { text: BENCH_TEXT, sid: voice?.sid, wav: clipOf(e, voice), espeak: voice?.espeak, voice: voice?.id }
     : e.kind === "addressee" ? { text: BENCH_TEXT } : { samples: benchAudio() };
   let cpu: BenchResult | undefined, cpuMs = 0;
   for (const provider of providers) { // CPU first (device.ts), so every accelerator is held to its time

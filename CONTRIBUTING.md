@@ -72,6 +72,22 @@ voice — and barge-in) is in `apps/web/src/lib/live`. The model turn goes out f
 `services/agent`, which either streams a provider reply or drives a coding agent
 (Claude Code, Codex, Cursor, OpenCode, Hermes, Gemini CLI, GitHub Copilot, Kiro, Pi) over ACP as a child process.
 
+### Adding a MOSS-TTS-Nano voice clip
+
+MOSS-TTS-Nano clones a reference clip, and a language is offered once it has a voice, so
+Arabic and Russian wait for clips shipped inside the installer (not downloaded). A clip must be:
+
+- one clean speaker, no music or noise, 5 to 15 s of speech (anything past 20 s is cut);
+- a WAV, any sample rate, mono or stereo;
+- public domain or CC0, with its source link and license recorded in the pull request.
+
+Drop it in `services/agent/voices/` as `<name>.wav` (`pack-agent.cjs` copies the folder beside
+`agent.mjs`; in dev it is read from there), and add one entry to `MOSS_VOICES` in
+`services/agent/src/voice/native-models.ts`: `["<name>", "ar", "female", "<name>.wav"]`.
+Add the language to the `moss` family's `langs(...)` in `apps/web/src/lib/live/pipelineConfig.ts`
+and to its copy in `PipelineSettings.tsx`, and update the voice count in the README and
+CHANGELOG. The agent encodes the clip on first use and caches its codes in the engine's data folder.
+
 ### Your dev data
 
 A dev checkout keeps everything in its own `data/` folder, laid out exactly as an

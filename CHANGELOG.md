@@ -6,6 +6,24 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+### Added
+- **Phonon 31M is the new default English voice.** Gradium's small speech model streams from
+  the first 80 ms, with 12 voices (Harper is the default), and runs in the desktop app's agent on
+  your CPU or GPU, whichever it measures faster. It is a separate download of about 108 MB, asked
+  for with the other voice models; until it is there, Kokoro speaks. A voice you already picked
+  stays as it is. If you never picked one, you move to Phonon too (Kokoro speaks until it
+  downloads), and Settings > Speech engine offers Phonon once to English users on Kokoro. On a
+  computer that cannot run it, Kokoro stays the voice.
+- **MOSS-TTS-Nano, a native voice that clones a reference clip.** Pick it in Settings >
+  Speech engine for English or Chinese (7 voices). It runs on this computer's
+  CPU, streams as it generates, and downloads about 760 MB from Hugging Face on request.
+  It is Apache 2.0. Languages it has no voice for keep their other engines.
+- **Arabic speech recognition.** Pick Arabic in Settings > Voice and OpenLive hears you with
+  Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
+  in the transcript, Flow, history titles, dictate and the message box, and the Arabic
+  question mark and comma now pace and split spoken sentences. Until the MOSS-TTS-Nano voice
+  is installed, replies show as text and OpenLive says no voice is ready. (#66)
+
 ### Changed
 - **Electron 45** (Chromium 156) replaces Electron 44, with electron-builder 26.18 and electron-updater 6.8.11. Screen sharing is now allowed under Electron's new `display-capture` permission, which 45 reports apart from the microphone and camera.
 - **Speech runtime updated.** transformers.js 4.3.2 and onnxruntime 1.31.1 for both the browser and the agent. The two copies of onnxruntime-web the install used to carry are one now, and onnxruntime-web and onnxruntime-node stay on the same version.
@@ -23,22 +41,7 @@ Releases before 0.1.9 predate this file — see the
 - **A hidden agent's sessions are never read.** Hiding an agent in Settings > Agents already
   hid it from History, but its session files were still scanned; now they are not opened.
 - **Settings > Chat no longer scans other agents just to count your chats.**
-### Fixed
 - **Kokoro keeps one voice through a whole reply.** In the browser and in the native Kokoro engine the voice could change character a few sentences in, because Kokoro picks its voice style by how long each spoken piece is. Every piece now uses the same style, so af_heart and the other Kokoro voices sound the same from the first word to the last. The native Kokoro voice file is adjusted once, in place, the first time it is used after updating. (#67)
-### Added
-- **Phonon 31M is the new default English voice.** Gradium's small speech model streams from
-  the first 80 ms, with 12 voices (Harper is the default), and runs in the desktop app's agent on
-  your CPU or GPU, whichever it measures faster. It is a separate download of about 108 MB, asked
-  for with the other voice models; until it is there, Kokoro speaks. A voice you already picked
-  stays as it is. If you never picked one, you move to Phonon too (Kokoro speaks until it
-  downloads), and Settings > Speech engine offers Phonon once to English users on Kokoro. On a
-  computer that cannot run it, Kokoro stays the voice.
-### Added
-- **Arabic speech recognition.** Pick Arabic in Settings > Voice and OpenLive hears you with
-  Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
-  in the transcript, Flow, history titles, dictate and the message box, and the Arabic
-  question mark and comma now pace and split spoken sentences. Until the MOSS-TTS-Nano voice
-  is installed, replies show as text and OpenLive says no voice is ready. (#66)
 
 ## [0.4.2] - 2026-11-21
 
