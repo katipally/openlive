@@ -16,7 +16,7 @@ import { useSettingsNav } from "./nav";
 import { cn } from "@/lib/cn";
 import { usePersistedOpen } from "@/lib/disclosure";
 import { Segmented, Select, Button, Notice, SearchSelect, ListGroup, ListRow, type SearchOption } from "@/components/ui";
-import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
+import { useApiModeChoice, useLocalModelDefault } from "@/lib/live/useApiModeChoice";
 import { Section } from "./Section";
 import { useDefaultBrain, WhoAnswers } from "./WhoAnswers";
 
@@ -96,6 +96,7 @@ export function ModelsSettings() {
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
 
   const { data: models = [], error: modelsError } = useQuery({ queryKey: ["models", providerId], queryFn: () => api.models(providerId), enabled: !!providerId, retry: false });
+  useLocalModelDefault(models);
   const [visionOpen, setVisionOpen] = usePersistedOpen("models:vision");
   const answers = useDefaultBrain();
 
