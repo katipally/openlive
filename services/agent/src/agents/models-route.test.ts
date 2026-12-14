@@ -9,10 +9,11 @@ vi.mock("./acp-agent.js", () => ({ AcpAgent: class { constructor() { started(); 
 const dir = mkdtempSync(join(tmpdir(), "ol-models-route-"));
 process.env.OPENLIVE_HOME = dir;
 const { agentRoutes } = await import("./models-route.ts");
-const { setSetting, settleAgentHistory } = await import("@openlive/db");
+const { closeDbForTests, setSetting, settleAgentHistory } = await import("@openlive/db");
 
 afterAll(() => {
   delete process.env.OPENLIVE_HOME;
+  closeDbForTests();
   rmSync(dir, { recursive: true, force: true });
 });
 
