@@ -106,7 +106,8 @@ describe("sync-update-feed", () => {
   });
 });
 
-describe("finalize-mac-dmg.sh fail-safe", () => {
+// The script runs only on the macOS runner; Git Bash on Windows has no uuidgen.
+describe.skipIf(process.platform === "win32")("finalize-mac-dmg.sh fail-safe", () => {
   const script = join(import.meta.dirname, "scripts", "finalize-mac-dmg.sh");
 
   it("fails on an unusable certificate, leaves the DMG alone and keeps a restorable backup", async () => {
