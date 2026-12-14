@@ -12,7 +12,8 @@ on:
 permissions:
   contents: write   # electron-builder needs this to create the release + upload assets
 
-# Never cancel a release half way through; a second push of the same tag waits.
+# Never cancel a release half way through; a second push of the same tag waits, and
+# the gate then sees the release already published and skips the rebuild.
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
@@ -25,8 +26,24 @@ jobs:
     timeout-minutes: 25
     permissions:
       checks: read
+      contents: read
+    outputs:
+      published: ${{ steps.published.outputs.value }}
     steps:
+      # Two push events for one tag (it was pushed twice, seconds apart) start two
+      # runs. The queued one starts after the first published, so it stops here
+      # instead of rebuilding every installer. A draft or missing release proceeds,
+      # so re-running a failed release still works.
+      - id: published
+        name: Detect an already published release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --json isDraft --jq .isDraft 2>/dev/null || echo true)
+          echo "value=$([ "$draft" = false ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Require CI check on the tagged commit
+        if: steps.published.outputs.value != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -44,6 +61,7 @@ jobs:
 
   build:
     needs: gate
+    if: needs.gate.outputs.published != 'true'
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -137,6 +155,45 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
+      # electron-builder notarizes the .app but not the DMG around it. This signs,
+      # notarizes and staples the DMG, then rewrites its blockmap and latest-mac.yml to
+      # match. A signing problem must never block the release, so a failure here is
+      # tolerated and the next step puts the original files back.
+      - id: dmg
+        name: Sign, notarize and staple the DMG (macOS)
+        if: matrix.name == 'mac'
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: bash
+        run: bash apps/desktop/scripts/finalize-mac-dmg.sh "apps/desktop/release/OpenLive-${GITHUB_REF_NAME#v}-mac.dmg"
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      # The draft still holds electron-builder's files, so nothing needs re-uploading.
+      - name: Keep the unsigned DMG (macOS)
+        if: matrix.name == 'mac' && steps.dmg.outcome != 'success'
+        shell: bash
+        run: |
+          echo "::warning::DMG not signed/notarized; shipped unsigned DMG as before"
+          [ ! -d "$RUNNER_TEMP/dmg-original" ] || cp -p "$RUNNER_TEMP"/dmg-original/* apps/desktop/release/
+
+      - name: Re-upload the DMG and its update feed (macOS)
+        if: matrix.name == 'mac' && steps.dmg.outcome == 'success'
+        shell: bash
+        run: |
+          cd apps/desktop/release
+          for _ in 1 2 3; do
+            gh release upload "$GITHUB_REF_NAME" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg.blockmap" latest-mac.yml --clobber && exit 0
+            sleep 15
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build & publish (Windows)
         if: matrix.name == 'win'
         run: pnpm --filter @openlive/desktop exec electron-builder --win --publish always
@@ -159,6 +216,17 @@ jobs:
     steps:
       # Need the repo checked out to read CHANGELOG.md for the release highlights.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # electron-updater trusts latest*.yml's size and sha512. Fail here, while the
+      # release is still a draft, if any entry no longer matches its uploaded file.
+      - name: Verify update feeds against the uploaded files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" --repo "$REPO" --dir "$RUNNER_TEMP/assets"
+          node apps/desktop/scripts/sync-update-feed.cjs check "$RUNNER_TEMP/assets"
 
       # Give users a clean release: this version's CHANGELOG highlights, a download
       # table pointing at the three installers. The *.yml, *.blockmap and mac *.zip
