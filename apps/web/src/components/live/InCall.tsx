@@ -307,7 +307,7 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   );
   return (
     <>
-      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden break-words px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
+      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden [overflow-wrap:anywhere] px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
       <p className={cn("mt-1 text-label uppercase tracking-wide", statusBusy ? "arc-shimmer font-medium" : "text-faint")}>{statusLabel}</p>
     </>
   );
