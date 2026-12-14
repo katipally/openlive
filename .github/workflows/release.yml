@@ -155,11 +155,15 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      # electron-builder notarizes the .app but not the DMG around it, so the DMG is
-      # signed, notarized and stapled here. That changes its bytes, so the DMG, its
-      # blockmap and latest-mac.yml are rewritten to match and replace the draft's.
-      - name: Sign, notarize and staple the DMG (macOS)
+      # electron-builder notarizes the .app but not the DMG around it. This signs,
+      # notarizes and staples the DMG, then rewrites its blockmap and latest-mac.yml to
+      # match. A signing problem must never block the release, so a failure here is
+      # tolerated and the next step puts the original files back.
+      - id: dmg
+        name: Sign, notarize and staple the DMG (macOS)
         if: matrix.name == 'mac'
+        continue-on-error: true
+        timeout-minutes: 40
         shell: bash
         run: bash apps/desktop/scripts/finalize-mac-dmg.sh "apps/desktop/release/OpenLive-${GITHUB_REF_NAME#v}-mac.dmg"
         env:
@@ -169,22 +173,24 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      - name: Verify the DMG (macOS)
-        if: matrix.name == 'mac'
+      # The draft still holds electron-builder's files, so nothing needs re-uploading.
+      - name: Keep the unsigned DMG (macOS)
+        if: matrix.name == 'mac' && steps.dmg.outcome != 'success'
         shell: bash
         run: |
-          dmg="apps/desktop/release/OpenLive-${GITHUB_REF_NAME#v}-mac.dmg"
-          codesign --verify --strict --verbose=2 "$dmg"
-          xcrun stapler validate "$dmg"
-          spctl -a -t open --context context:primary-signature -v "$dmg"
+          echo "::warning::DMG not signed/notarized; shipped unsigned DMG as before"
+          [ ! -d "$RUNNER_TEMP/dmg-original" ] || cp -p "$RUNNER_TEMP"/dmg-original/* apps/desktop/release/
 
       - name: Re-upload the DMG and its update feed (macOS)
-        if: matrix.name == 'mac'
+        if: matrix.name == 'mac' && steps.dmg.outcome == 'success'
         shell: bash
         run: |
           cd apps/desktop/release
-          node ../scripts/sync-update-feed.cjs write .
-          gh release upload "$GITHUB_REF_NAME" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg.blockmap" latest-mac.yml --clobber
+          for _ in 1 2 3; do
+            gh release upload "$GITHUB_REF_NAME" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg" "OpenLive-${GITHUB_REF_NAME#v}-mac.dmg.blockmap" latest-mac.yml --clobber && exit 0
+            sleep 15
+          done
+          exit 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

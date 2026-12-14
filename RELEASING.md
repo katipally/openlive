@@ -20,9 +20,40 @@ Known limitation: the Windows installer is unsigned (the repo has no code-signin
 certificate), so users see a SmartScreen warning.
 
 The mac `.dmg` is signed, notarized and stapled after electron-builder uploads it, on top
-of the app inside it being signed and notarized. That changes the DMG's bytes, so the same step rewrites its entry in `latest-mac.yml` and its
-blockmap, and the publish job refuses to go live if any `latest*.yml` disagrees with
-the uploaded files (`apps/desktop/scripts/sync-update-feed.cjs`).
+of the app inside it being signed and notarized. That changes the DMG's bytes, so the same step rewrites its entry in
+`latest-mac.yml` and its blockmap, then re-uploads all three to the draft. The publish job refuses to go live if any
+`latest*.yml` disagrees with the uploaded files (`apps/desktop/scripts/sync-update-feed.cjs`),
+because electron-updater rejects an update whose size or sha512 does not match.
+
+```
+ electron-builder ─▶ draft has DMG + blockmap + latest-mac.yml
+        │
+        ▼
+ sign + notarize + staple + verify the DMG ──ok──▶ rewrite blockmap + yml ─▶ re-upload
+        │ any failure
+        ▼
+ original DMG, blockmap and yml restored ─▶ warning, release ships the unsigned DMG
+```
+
+A DMG signing problem never blocks a release. The log then shows the annotation "DMG not
+signed/notarized; shipped unsigned DMG as before" on the mac job, and the draft keeps
+electron-builder's own files, which still match each other. Only the feed check in the
+publish job stays a hard stop.
+
+`MAC_CSC_LINK` takes the same forms electron-builder reads: a base64 `.p12`, a `data:` URI,
+an `https://` URL or a file path.
+
+## Re-running a release
+
+A second push of a tag whose release is already published stops at the gate job and
+rebuilds nothing, so a double tag push is harmless. A release that is still a draft, or
+missing, builds as usual, so re-running a failed release works.
+
+To rebuild a published release on purpose, either:
+
+- delete the release (`gh release delete vX.Y.Z`; keep the tag), then re-run the Release
+  workflow for that tag, or
+- ship the fix under a new patch tag, which is the safer choice once users may have updated.
 
 ## Auto-update
 
