@@ -118,6 +118,20 @@ export function InCall(props: InCallProps) {
     return () => ro.disconnect();
   }, [sharing]);
 
+  // The toast stack sits above the dock, wherever the window and zoom put it
+  // (Toasts.tsx reads --toast-lift), so a small window never covers the controls.
+  const dock = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const lift = () => document.documentElement.style.setProperty("--toast-lift", `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top)}px`);
+    lift();
+    const ro = new ResizeObserver(lift);
+    ro.observe(el);
+    window.addEventListener("resize", lift);
+    return () => { ro.disconnect(); window.removeEventListener("resize", lift); document.documentElement.style.removeProperty("--toast-lift"); };
+  }, []);
+
   // In-call keyboard shortcuts (Enter already belongs to hold-commit).
   // Skipped while Settings, a prompt or any modal is up, when typing or choosing
   // in a field, and when a modifier is involved, except ⌘E (end).
@@ -199,7 +213,7 @@ export function InCall(props: InCallProps) {
 
           {/* The dock: one capsule of equal controls, glass under the glass look and
               solid in flat. A stable width regardless of sharing. */}
-          <div data-tour="controls" role="toolbar" aria-label="Call controls"
+          <div ref={dock} data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full items-center gap-1.5 rounded-full border border-hairline p-1.5 shadow-pop surface-float">
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
             <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}
@@ -287,7 +301,7 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   );
   return (
     <>
-      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
+      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden break-words px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
       <p className={cn("mt-1 text-label uppercase tracking-wide", statusBusy ? "arc-shimmer font-medium" : "text-faint")}>{statusLabel}</p>
     </>
   );

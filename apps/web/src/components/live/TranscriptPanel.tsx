@@ -210,7 +210,8 @@ function exportTranscript(msgs: ChatMsg[]) {
   const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `openlive-transcript-${new Date().toISOString().slice(0, 10)}.md`;
+  // "sv" formats as YYYY-MM-DD in local time; toISOString is UTC and can name tomorrow.
+  a.download = `openlive-transcript-${new Date().toLocaleDateString("sv")}.md`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -332,7 +333,7 @@ const Message = memo(function Message({ msg, fresh, streaming, onSendAside, onNo
         // render it as plain text (spoken prose has no markdown by design) and
         // flip to markdown once the segment closes or the turn finishes.
         return live
-          ? <div key={i} dir="auto" className="min-w-0 whitespace-pre-wrap text-body text-foreground">{seg.text}</div>
+          ? <div key={i} dir="auto" className="min-w-0 whitespace-pre-wrap break-words text-body text-foreground">{seg.text}</div>
           : <MarkdownText key={i} text={seg.text} />;
       })}
       {!streaming && fullText && (
