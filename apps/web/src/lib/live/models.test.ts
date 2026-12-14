@@ -403,6 +403,25 @@ describe("keep-warm", () => {
   });
 });
 
+describe("an engine that is not downloaded", () => {
+  it("is asked once per call, then refused locally, since every 409 is a console error", async () => {
+    vi.stubGlobal("window", {});
+    await savedPipeline({ stt: { engine: "whisper" }, tts: { engine: "pocket" } });
+    const fetch = vi.fn(async () => Response.json({ error: "engine-not-installed" }, { status: 409 }));
+    vi.stubGlobal("fetch", fetch);
+    models.warmNativeEngines();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    models.warmNativeEngines();
+    await models.ttsStream("One.", { engine: "pocket-int8", lang: "en" }, () => {});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    models.resetNativeFallbacks();
+    await vi.advanceTimersByTimeAsync(60_000);
+    models.warmNativeEngines();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("cloned voice", () => {
   beforeEach(() => savedPipeline({ tts: { engine: "kokoro" } })); // Phonon, the default, is a voice only the agent speaks
   it("tries the cloned voice again after a 500 instead of reading one sentence in another voice", async () => {

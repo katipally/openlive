@@ -369,6 +369,7 @@ export async function modelsCachedSettled(voice = true, cfg?: PipelineConfig): P
 /** A new call gives a failed native engine another chance, and asks again about a download it was refused. */
 export function resetNativeFallbacks() {
   sttFallback = null; ttsFallback = null; cloneFailed = false; noVoiceToasted = false; hungSentences = 0; copiesLoading = null;
+  refused.clear();
   declined.clear();
   if (ask?.state !== "downloading") setAsk(null);
 }
@@ -458,6 +459,17 @@ export function nativeSttFailed(engine: string, err: unknown, lasting = failureI
 // never lands in the middle of a reply.
 const WARM_FRESH_MS = 60_000;
 const warmedAt = new Map<string, number>();
+// Native engines the agent said are not downloaded, this call. Every request to one is
+// logged by the browser as a console error, so it is asked once and then refused
+// here with the same failure. resetNativeFallbacks forgets them.
+const refused = new Set<string>();
+const noteRefused = (engine: string) => async (r: Response) => {
+  if (r.status === 409 && ((await r.clone().json().catch(() => null)) as { error?: string } | null)?.error === "engine-not-installed") refused.add(engine);
+  return r;
+};
+const failIfRefused = (engine: string) => {
+  if (refused.has(engine)) throw Object.assign(new Error("engine-not-installed"), { status: 409 });
+};
 const warmDue = (engine: string) => {
   const now = Date.now();
   if (now - (warmedAt.get(engine) ?? -Infinity) < WARM_FRESH_MS) return false;
@@ -474,16 +486,16 @@ export function warmNativeEngines() {
   if (sideTalk === "ignore" && warmDue(ADDRESSEE_ENGINE)) {
     void fetch("/api/voice/addressee", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Hi.", reply: "" }) }).catch(() => {});
   }
-  if (isNativeVariant(s.variant) && s.variant !== sttFallback && warmDue(s.variant)) {
-    void fetch(`/api/voice/stt?engine=${s.variant}&lang=${lang}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Float32Array(1600) }).catch(() => {});
+  if (isNativeVariant(s.variant) && s.variant !== sttFallback && !refused.has(s.variant) && warmDue(s.variant)) {
+    void fetch(`/api/voice/stt?engine=${s.variant}&lang=${lang}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Float32Array(1600) }).then(noteRefused(s.variant)).catch(() => {});
   }
   // A cloned voice runs on the agent too (ZipVoice), with the same cold start,
   // as does a browser voice the agent runs. The warm-up line is English: it is
   // never played, and every voice reads it.
   const warm = (body: object) => {
-    if (!warmDue(t.variant)) return;
+    if (refused.has(t.variant) || !warmDue(t.variant)) return;
     void fetch("/api/voice/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
-      .then((r) => r.arrayBuffer()).catch(() => {});
+      .then(noteRefused(t.variant)).then((r) => r.arrayBuffer()).catch(() => {});
   };
   if (isNativeTts(t.variant)) { if (t.variant !== ttsFallback) warm({ engine: t.variant, voice: t.voice || undefined, text: "Hi." }); }
   else if (t.family === "clone") { if (t.voice && !cloneFailed) warm({ profileId: t.voice, text: "Hi." }); }
@@ -502,6 +514,7 @@ async function nativeStt(engine: string, lang: LanguageCode, audio: Float32Array
   const texts: string[] = [];
   let at: number[] | undefined = [];
   for (let i = 0; i < audio.length; i += STT_WINDOW) {
+    failIfRefused(engine);
     warmedAt.set(engine, Date.now());
     const res = await fetch(`/api/voice/stt?engine=${engine}&lang=${lang}`, {
       method: "POST",
@@ -509,7 +522,7 @@ async function nativeStt(engine: string, lang: LanguageCode, audio: Float32Array
       body: audio.subarray(i, i + STT_WINDOW) as Float32Array<ArrayBuffer>,
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) throw await httpError(res);
+    if (!res.ok) throw await httpError(await noteRefused(engine)(res));
     const window = (await res.json()) as StreamedFinal;
     texts.push(window.text.trim());
     if (window.at) at?.push(...window.at.map((t) => t + (1000 * i) / 16000)); else at = undefined;
@@ -737,6 +750,7 @@ export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk
       warmedAt.set(engine!, Date.now());
       const stallIn = (why: string) => { clearTimeout(timer); timer = setTimeout(() => stalled.abort(new Error(why)), ttsStallMs(text)); };
       try {
+        failIfRefused(engine);
         const res = await fetch("/api/voice/tts", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -745,7 +759,7 @@ export async function ttsStream(text: string, opts: TtsOpts | undefined, onChunk
           signal: signal ? AbortSignal.any([signal, stalled.signal]) : stalled.signal,
         });
         hungSentences = 0;
-        if (!res.ok || !res.body) throw await httpError(res);
+        if (!res.ok || !res.body) throw await httpError(await noteRefused(engine!)(res));
         stallIn("no audio in time");
         const rate = Number(res.headers.get("x-sample-rate")) || 24000;
         const decode = pcmDecoder();

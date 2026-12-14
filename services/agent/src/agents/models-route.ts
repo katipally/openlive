@@ -120,6 +120,9 @@ async function listProbe(id: AgentId): Promise<Listed> {
   }
 }
 
+// History polls this, so a failure that stays the same is logged once, not on every poll.
+const lastFailure = new Map<string, string>();
+
 agentRoutes.get("/sessions", async (c) => {
   const id = c.req.query("agent")?.trim() ?? "";
   if (!isAgentId(id)) return c.json({ error: "unknown agent" }, 400);
@@ -130,14 +133,15 @@ agentRoutes.get("/sessions", async (c) => {
   let run = listInflight.get(id);
   if (!run) {
     run = listProbe(id)
-      .then((listed) => { listCache.set(id, { at: Date.now(), listed }); return listed; })
+      .then((listed) => { listCache.set(id, { at: Date.now(), listed }); lastFailure.delete(id); return listed; })
       .finally(() => listInflight.delete(id));
     listInflight.set(id, run);
   }
   try {
     return c.json(await run);
   } catch (e) {
-    log.warn("agents", `sessions(${id}):`, e);
-    return c.json({ error: e instanceof Error ? e.message : "the agent did not start" }, 502);
+    const why = e instanceof Error ? e.message : "the agent did not start";
+    if (lastFailure.get(id) !== why) { lastFailure.set(id, why); log.warn("agents", `sessions(${id}): ${why}`); }
+    return c.json({ error: why }, 502);
   }
 });
