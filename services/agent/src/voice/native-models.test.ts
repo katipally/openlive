@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { HEAD } from "@openlive/shared/speech/addressee-head";
 import { PHONON_VOICES } from "@openlive/shared/speech/phonon";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 // DATA_DIR is resolved when @openlive/db loads, so point it at a temp dir first.
 let dir: string;
@@ -302,7 +303,8 @@ describe("MOSS-TTS-Nano", () => {
 
   it("finds a bundled clip in services/agent/voices in dev and beside agent.mjs when packaged", () => {
     expect(m.bundledVoicesDir()).toMatch(/services[\\/]agent[\\/]voices[\\/]$/);
-    expect(m.bundledVoicesDir("file:///app/resources/agent/agent.mjs")).toBe("/app/resources/agent/voices/");
+    const agent = join(tmpdir(), "resources", "agent");
+    expect(m.bundledVoicesDir(pathToFileURL(join(agent, "agent.mjs")).href).replace(/[\\/]$/, "")).toBe(join(agent, "voices"));
   });
 
   it("takes the codec's files from the codec repo, both pinned, and the size is their sum", async () => {
