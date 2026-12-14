@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { X, Lightbulb, AlertCircle } from "lucide-react";
 import { useLiveStore } from "@/lib/live/liveStore";
-import { selectHints, showsChip } from "@/lib/hints";
+import { selectHints } from "@/lib/hints";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui";
 import { useMotionTokens } from "@/lib/motion";
@@ -21,7 +21,7 @@ export function HintChips({ className }: { className?: string }) {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const { smooth, fade, exit: leave } = useMotionTokens();
 
-  const hints = selectHints({ phase, active, boundAgent, agentMeta, error, errorCode }).filter((h) => showsChip(h) && !dismissed.includes(h.id));
+  const hints = selectHints({ phase, active, boundAgent, agentMeta, error, errorCode }).filter((h) => !dismissed.includes(h.id));
   // The wrapper gives way with its tips, or it would still hold a gap in the dock's stack.
   const hasError = hints.some((h) => h.id.startsWith("err"));
   return (
