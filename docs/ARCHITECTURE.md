@@ -19,7 +19,7 @@ agent over ACP, or a chat-model provider. No audio ever crosses the wire.
 │  (Silero)(Whisper)(Smart-Turn)  ├─ text ───▶ │   ├─ AcpAgent ── stdio ──▶ your coding agent
 │                                 │  +frames   │   │  (supervised)   (Claude Code / Codex / …)
 │  speaker ← TTS ← sentences ─────┘◀─ reply ───┘   └─ or: provider turn loop   │
-│           (Kokoro)                 (SSE text)         (BYO model key)        │
+│           (Phonon)                 (SSE text)         (BYO model key)        │
 │    ▲ camera / screen frames ────────┘                                        │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -281,7 +281,7 @@ per voice in its Model menu. Silero VAD and Moonshine: MIT. Smart-Turn:
 BSD-2-Clause. Whisper, Kokoro (browser and CPU), Kitten TTS, Matcha, Phonon (with
 its ONNX export and voices) and MOSS-TTS-Nano: Apache 2.0 (Matcha's LJSpeech data is public
 domain; MOSS-TTS-Nano's license is the LICENSE file of its repository, whose README still
-calls it unlicensed). Supertonic, the default voice:
+calls it unlicensed). Supertonic:
 [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE),
 which allows commercial use but forbids some uses. Parakeet and Canary: CC BY 4.0.
 Nemotron: NVIDIA Open Model License; Nemotron 3.5: OpenMDW-1.1. Pocket TTS: CC BY
@@ -293,7 +293,7 @@ Emilia (CC BY-NC 4.0).
 
 **Restricted licenses are opt-in.** A model is open when its license is MIT,
 Apache, BSD, CC BY or looser, or OpenMDW, with no restricting qualifier; the
-exceptions, by choice, are Supertonic's OpenRAIL-M (the default voice) and the
+exceptions, by choice, are Supertonic's OpenRAIL-M and the
 NVIDIA Open Model License (Nemotron English). A Piper voice is judged by its own
 data's license, not the voice it was fine-tuned from, so the CC0, CC BY and
 BSD-style ones are open (`PIPER_OPEN`). Every other model (Pocket TTS, cloned
@@ -387,10 +387,14 @@ Where the agent cannot run it, or none answers, Kokoro's weights join the call l
 download offer (`asRun` in `models.ts`) and speak; where it is not yet downloaded, the offer
 carries Phonon's download and Start waits for it, so a first reply never meets the stand-in.
 It is the
-`DEFAULT_PIPELINE_CONFIG` voice and the English entry of `LANGUAGE_DEFAULTS`; a
-saved engine is never moved to it (a computer with none saved starts on it, or on
-Kokoro when the agent cannot run it), and an English session still on Kokoro is shown a
-dismissible hint to try it in Settings → Speech engine, where the agent can run it.
+`DEFAULT_PIPELINE_CONFIG` voice and the English entry of `LANGUAGE_DEFAULTS`. A computer with none
+saved starts on it (or on Kokoro when the agent cannot run it), and a saved English session on Kokoro
+moves to it once (`movePhononDefault`, run at launch from `warmup.ts`): only the saved engine fields
+change, the voice it left is kept in the `voice.phonon` pref, and the call lobby shows a notice
+(`PhononMoved`) with "Switch back to Kokoro" (`backToKokoro`, which restores that variant and voice)
+and "OK". The pref marks the move decided, so it never runs again, and a Kokoro picked later stays.
+Other languages and engines are left as saved, and so is a computer whose agent says it cannot run
+Phonon; an agent that has not answered is asked again at the next launch.
 
 The **native engines** (`services/agent/src/voice/native*.ts`) are optional
 sherpa-onnx models that the agent service downloads into `<home>/data/models/<id>` from
@@ -1498,7 +1502,7 @@ models' cache and its flag (see ui.json below).
   |---|---|---|
   | `ui` | `lib/uiStore.ts` | `mode`, `capabilitiesTab`, `openChat` (the chat open in the main window), `settings` (the Settings tab open), `sessionsFilter`, `transcriptOpen`, `transcriptWidth` |
   | `disclosure` | `lib/disclosure.ts` | one boolean per remembered fold |
-  | `voice` | `lib/prefs.ts` (read by `pipelineConfig.ts`, `useFlowConfig.ts`) | `pipeline`, `pttEnabled` (the talk mode's one-time migration) |
+  | `voice` | `lib/prefs.ts` (read by `pipelineConfig.ts`, `useFlowConfig.ts`) | `pipeline`, `pttEnabled` (the talk mode's one-time migration), `phonon` (the move to Phonon: undecided, or decided with the voice it left) |
   | `sessions` | `lib/prefs.ts` (read by `useLiveSession.ts`) | `chat:<id>` `{ bind, cwd, resume }`, `agent:<id>` `{ meta, model, mode, opts }`, `recentFolders` |
   | `onboarding` | `lib/prefs.ts` | `welcomed`, `flowOnboarded`, `tours` |
 
