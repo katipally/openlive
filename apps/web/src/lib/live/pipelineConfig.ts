@@ -261,7 +261,7 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
   // Verified 2026-09-24 against huggingface.co/Supertone/supertonic-3: 31
   // languages, Chinese not among them; the language rides as a tag (supertonic.ts).
   {
-    id: "supertonic", stage: "tts", name: "Supertonic", native: false, variants: one("supertonic", langs("en es fr de it pt hi ja ko uk ru")),
+    id: "supertonic", stage: "tts", name: "Supertonic", native: false, variants: one("supertonic", langs("en es fr de it pt hi ja ko uk ru ar")),
     note: "OpenRAIL-M, with use restrictions", licenseUrl: "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE",
     defaultVariant: "supertonic", voices: SUPERTONIC_VOICES, defaultVoice: "M1", onAgent: true,
   },
@@ -377,9 +377,7 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   ko: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
   uk: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
   ru: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
-  // MOSS-TTS-Nano is the intended voice, but it has no Arabic voice yet (en and zh only), so no
-  // engine speaks Arabic and replies show as text until one does.
-  ar: { stt: "nemotron-3.5-160ms-int8", tts: "moss-tts-nano" },
+  ar: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
 };
 
 /** Whether the settings offer Phonon once: an English session on Kokoro, on a

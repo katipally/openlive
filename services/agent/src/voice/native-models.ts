@@ -286,7 +286,7 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
   family("supertonic", "tts", "Supertonic", [
     {
       id: "supertonic-3", type: "supertonic", name: "Supertonic 3", url: "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323",
-      sizeBytes: 401_276_744, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "uk", "ru"], license: "OpenRAIL-M",
+      sizeBytes: 401_276_744, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "uk", "ru", "ar"], license: "OpenRAIL-M",
       files: [...["duration_predictor.onnx", "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx", "tts.json", "unicode_indexer.json"].map((f) => `onnx/${f}`),
         ...SUPERTONIC_VOICES.map((v) => `voice_styles/${v.id}.json`)],
       voices: SUPERTONIC_VOICES,

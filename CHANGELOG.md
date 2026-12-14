@@ -18,12 +18,11 @@ Releases before 0.1.9 predate this file — see the
   Speech engine for English or Chinese (7 voices). It runs on this computer's
   CPU, streams as it generates, and downloads about 760 MB from Hugging Face on request.
   It is Apache 2.0. Languages it has no voice for keep their other engines.
-- **Arabic speech recognition.** Pick Arabic in Settings > Voice and OpenLive hears you with
+- **Arabic speech.** Pick Arabic in Settings > Voice and OpenLive hears you with
   Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
   in the transcript, Flow, history titles, dictate and the message box, and the Arabic
-  question mark and comma now pace and split spoken sentences. No voice engine speaks Arabic
-  yet (MOSS-TTS-Nano has no Arabic voice), so replies show as text and OpenLive says no voice
-  is ready. (#66)
+  question mark and comma now pace and split spoken sentences. Replies are spoken by
+  Supertonic 3, with any of its 10 voices. (#66)
 
 ### Changed
 - **Electron 45** (Chromium 156) replaces Electron 44, with electron-builder 26.18 and electron-updater 6.8.11. Screen sharing is now allowed under Electron's new `display-capture` permission, which 45 reports apart from the microphone and camera.
