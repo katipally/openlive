@@ -375,3 +375,33 @@ describe("PUT /debug/tts-capture", () => {
     expect((await put("%2E%2E/reply-001/p0000.f32", "x")).status).toBeGreaterThanOrEqual(400);
   });
 });
+
+describe("POST /profiles (voice cloning)", () => {
+  const RATE = 24_000;
+  const tone = (s: number) => Float32Array.from({ length: s * RATE }, (_, i) => 0.2 * Math.sin(i / 7) * (1 + Math.sin(i / 900)) / 2);
+  const post = async (samples: Float32Array, transcript: string) => {
+    const { encodeWav } = await import("./reference.js");
+    return app.request("/profiles", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Me", transcript, consent: true, wavBase64: encodeWav(samples, RATE).toString("base64") }),
+    });
+  };
+
+  it("saves only the speech of a clip with silence around it", async () => {
+    const res = await post(Float32Array.from([...new Float32Array(3 * RATE), ...tone(4), ...new Float32Array(3 * RATE)]), "What files are in this project?");
+    expect(res.status).toBe(200);
+    const profile = await res.json() as { seconds: number; wavFile: string };
+    expect(profile.seconds).toBeGreaterThan(4);
+    expect(profile.seconds).toBeLessThan(4.5);
+  });
+
+  it("refuses a clip that is nearly all silence, with a message to show", async () => {
+    const res = await post(Float32Array.from([...new Float32Array(4 * RATE), ...tone(1), ...new Float32Array(4 * RATE)]), "What files are in this project?");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Record a few seconds of clear speech." });
+  });
+
+  it("refuses a transcript that does not fit the recording", async () => {
+    expect((await post(tone(10), "Hi.")).status).toBe(400);
+  });
+});
