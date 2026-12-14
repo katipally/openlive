@@ -5,6 +5,7 @@ import { DATA_DIR } from "@openlive/db";
 import { log } from "../log.js";
 import { currentDevice } from "./accel.js";
 import { threadsFor } from "./device.js";
+import { chunkLimit, prepareReference, splitText } from "./reference.js";
 
 // Zero-shot voice cloning on the agent service's CPU: ZipVoice (k2-fsa,
 // Apache-2.0, 123M distilled int8) through the sherpa-onnx Node addon.
@@ -93,29 +94,40 @@ const armIdleUnload = () => {
 
 export interface VoiceRef { wavPath: string; transcript: string }
 
-/** Speak `text` in the reference voice. Serialized on one engine handle;
- *  synthesis itself runs on sherpa's native thread pool. */
+/** Speak `text` in the reference voice, a piece at a time so no render's length
+ *  is unbounded (reference.ts). Serialized on one engine handle; synthesis
+ *  itself runs on sherpa's native thread pool. */
 export function synthesize(text: string, ref: VoiceRef, speed = 1): Promise<{ samples: Float32Array; sampleRate: number }> {
   const run = queue.then(async () => {
     const tts = loadEngine();
-    // enableExternalBuffer false on both calls: the packed Electron app rejects
+    // enableExternalBuffer false on every call: the packed Electron app rejects
     // external buffers ("External buffers are not allowed"), plain Node does not.
     const wave = sherpa!.readWave(ref.wavPath, false);
+    // A profile saved before saving trimmed and checked its clip is held to the same limits here.
+    const reference = prepareReference(wave.samples, wave.sampleRate, ref.transcript);
     // The lexicon drops OOV punctuation (em dash etc.) with a warning — strip it.
     const clean = text.replace(/[—–]/g, ", ").trim();
-    const audio = await tts.generateAsync({
-      text: clean,
-      enableExternalBuffer: false,
-      generationConfig: new sherpa!.GenerationConfig({
-        speed,
-        referenceAudio: wave.samples,
-        referenceSampleRate: wave.sampleRate,
-        referenceText: ref.transcript,
-        numSteps: 4, // distilled model's intended step count
-      }),
-    });
+    const pieces: Float32Array[] = [];
+    let sampleRate = tts.sampleRate;
+    for (const piece of splitText(clean, chunkLimit(reference.length / wave.sampleRate, ref.transcript, speed))) {
+      const audio = await tts.generateAsync({
+        text: piece,
+        enableExternalBuffer: false,
+        generationConfig: new sherpa!.GenerationConfig({
+          speed,
+          referenceAudio: reference,
+          referenceSampleRate: wave.sampleRate,
+          referenceText: ref.transcript,
+          numSteps: 4, // distilled model's intended step count
+        }),
+      });
+      pieces.push(audio.samples);
+      sampleRate = audio.sampleRate;
+    }
     armIdleUnload();
-    return audio;
+    const samples = new Float32Array(pieces.reduce((n, p) => n + p.length, 0));
+    pieces.reduce((at, p) => (samples.set(p, at), at + p.length), 0);
+    return { samples, sampleRate };
   });
   queue = run.catch(() => {}); // a failed synth must not wedge the queue
   return run;

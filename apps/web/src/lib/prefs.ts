@@ -20,11 +20,20 @@ export interface VoicePrefs {
   /** The saved pipeline config as written; mergePipelineConfig checks it on every read. */
   pipeline: Fields | null;
   pttEnabled: boolean;
+  /** The one move of English Kokoro onto Phonon (movePhononDefault): null while undecided, else decided.
+   *  `was` is the voice it left, kept while the notice that offers it back is open. */
+  phonon: { was?: { variant: string; voice: string } } | null;
 }
-export const useVoicePrefs = persisted<VoicePrefs>("voice", () => ({ pipeline: null, pttEnabled: false }), {
-  partialize: (s) => ({ pipeline: s.pipeline, pttEnabled: s.pttEnabled }),
+function phononMove(v: unknown): VoicePrefs["phonon"] | undefined {
+  if (!isObj(v)) return undefined;
+  const was = isObj(v.was) ? { variant: str(v.was.variant, 128), voice: str(v.was.voice, 128) } : null;
+  return was?.variant && was.voice !== undefined ? { was: { variant: was.variant, voice: was.voice } } : {};
+}
+export const useVoicePrefs = persisted<VoicePrefs>("voice", () => ({ pipeline: null, pttEnabled: false, phonon: null }), {
+  partialize: (s) => ({ pipeline: s.pipeline, pttEnabled: s.pttEnabled, phonon: s.phonon }),
   clean: (f) => only(f, (k, v) =>
     k === "pipeline" ? (isObj(v) ? v : undefined)
+    : k === "phonon" ? phononMove(v)
     : k === "pttEnabled" ? (typeof v === "boolean" ? v : undefined)
     : undefined) as Partial<VoicePrefs>,
 });

@@ -115,6 +115,7 @@ describe("setting_changed pairs", () => {
     expect(ok("language", "ko")).toBeTruthy();
     expect(ok("language", "uk")).toBeTruthy();
     expect(ok("language", "ru")).toBeTruthy();
+    expect(ok("language", "ar")).toBeTruthy();
     expect(ok("language", "klingon")).toBeNull();
     expect(ok("close_after_silence", "never")).toBeTruthy();
   });

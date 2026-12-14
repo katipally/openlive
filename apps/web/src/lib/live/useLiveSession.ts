@@ -388,9 +388,11 @@ export function useLiveSession(chatId: string) {
         // Also clear agentConnecting — a server-sent agent-start failure would
         // otherwise leave the lobby's "Connecting to <agent>…" selects stuck.
         if (e.type === "error") {
-          set({ error: e.message, errorCode: e.code, agentConnecting: false });
-          // Ends the reply too when no done follows (an agent that failed to start).
-          engine.current?.endAgentTurn();
+          // The reply is over with no done to follow: nothing of it is voiced or shown after this.
+          set({ error: e.message, errorCode: e.code, agentConnecting: false, agentCaption: "", toolStatus: "" });
+          engine.current?.failReply();
+          turnStartedAt.current = 0;
+          if (assistantId.current) chatStore.liveFinish(chatId, assistantId.current);
           // Voice-first users hear the failure/recovery — speak the whole thing
           // (capped), not just the first sentence, so a "…say that again." tail isn't lost.
           if (e.message) engine.current?.say(e.message.slice(0, 200));

@@ -46,11 +46,11 @@ export const BRAIN_ERROR_REASONS = ["tools_unsupported", "context_length", "mode
 export type BrainErrorReason = (typeof BRAIN_ERROR_REASONS)[number];
 
 const QUOTA = /quota|billing|credit|insufficient[_ ](funds|balance)/i;
-const NETWORK = /could not reach|fetch failed|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ECONNRESET|ETIMEDOUT|socket hang up|network/i;
+const NETWORK = /could not reach|fetch failed|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ECONNRESET|ETIMEDOUT|socket hang up|UND_ERR_SOCKET|other side closed|^terminated\b|network/i;
 const AUTH = /invalid.{0,20}(api.?)?key|authenticat|unauthori[sz]ed|x-api-key|forbidden|permission_denied|rejected the api key/i;
 const NO_MODEL = /model.{0,40}(not found|does not exist|not available|unsupported)|unknown model|not_found_error/i;
 const RATE = /rate.?limit|too many requests|overloaded/i;
-const STREAM = /\bstream\b|terminated|other side closed|UND_ERR|unexpected end|premature close/i;
+const STREAM = /\bstream\b|terminated|UND_ERR|unexpected end|premature close/i;
 
 function byStatus(status: number, text: string): ErrorClass {
   if (status === 401 || status === 403) return "auth";

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { listWslDistros } from "@openlive/shared/node";
-import { getAllSettings, getSetting, listProviders, setSetting } from "@openlive/db";
+import { getAllSettings, getSetting, listProviders, setSetting, settleAgentHistory } from "@openlive/db";
 import { isLoopbackUrl, normalizeOllamaUrl, resolveApiMode } from "@openlive/harness/registry";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Provider + model are chosen live in Settings; nothing hardcoded. Live effort
 // defaults to "auto" (lowest the model supports → smoothest voice).
 const DEFAULTS = { liveEffort: "auto" };
-const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "visionProviderId", "visionModel", "agentCwd", "customInstructions", "narrateProgress", "chatHistory", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
+const KEYS = ["liveModel", "liveProviderId", "liveEffort", "ollamaBaseUrl", "visionProviderId", "visionModel", "agentCwd", "customInstructions", "narrateProgress", "chatHistory", "agentHistory", "agentHistoryNotice", "defaultAgent", "defaultAgentModel", "defaultAgentEffort", "wslDistro"];
 // Per-agent config keys (acpCommand:<id> ACP override, agentHidden:<id>
 // visibility toggle) are also readable/writable.
 const PREFIXES = ["acpCommand:", "agentHidden:"];
@@ -54,11 +54,13 @@ function confirmedByPerson(req: Request): boolean {
   return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
 }
 
-export function GET() {
+export async function GET() {
+  await settleAgentHistory();
   return NextResponse.json({ ...DEFAULTS, ...exposedSettings() });
 }
 
 export async function PUT(req: Request) {
+  await settleAgentHistory(); // a first write must not make a fresh install look like an old one
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -73,6 +75,7 @@ export async function PUT(req: Request) {
   }
   for (const [k, v] of Object.entries(body)) {
     if (typeof v !== "string" || !isExposed(k)) continue;
+    if (k === "agentHistory" && v !== "on" && v !== "off") return NextResponse.json({ error: `Rejected ${k}: use on or off` }, { status: 400 });
     if (k.startsWith("acpCommand:") && v.trim() && !isSafeAcpCommand(v)) {
       return NextResponse.json({ error: `Rejected unsafe command for ${k}` }, { status: 400 });
     }

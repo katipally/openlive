@@ -231,6 +231,13 @@ export const providerAddress = (p: ProviderInfo): string => p.baseURL.replace(/\
 export const unreachableMessage = (p: ProviderInfo): string =>
   `Could not reach ${p.name} at ${providerAddress(p)}.${p.keyless ? " Is it running?" : ""}`
 
+/** The model a local (keyless) server should run when none is picked and the recommended one
+ *  is not on it: the first it lists. Empty when something is picked, the server lists nothing,
+ *  or the recommended model is there. */
+export function localDefault(p: Pick<ProviderInfo, "keyless">, listed: readonly { id: string }[], picked: string | undefined, recommended: string): string {
+  return !p.keyless || picked || !listed.length || listed.some((m) => m.id === recommended) ? "" : listed[0]!.id
+}
+
 /** A key from the provider's declared env vars. Server-side only. */
 export function envKeyFor(p: ProviderInfo): string | null {
   return p.envKeys?.map((k) => process.env[k]?.trim()).find(Boolean) || null

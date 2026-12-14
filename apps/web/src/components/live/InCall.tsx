@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, Square } from "lucide-react";
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
@@ -11,6 +11,7 @@ import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/
 import { captionWords, wordsHeard } from "@openlive/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
+import { selectHints } from "@/lib/hints";
 import { Orb } from "./Orb";
 import { CameraPiP } from "./CameraPiP";
 import { ScreenTile } from "./ScreenTile";
@@ -21,6 +22,7 @@ import { TranscriptPanel } from "./TranscriptPanel";
 import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
 import { isTextTarget } from "@/lib/live/keyTargets";
+import { canStop, isStopKey } from "@/lib/live/stopReply";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, Button, Swap, Tooltip, notice } from "@/components/ui";
@@ -58,6 +60,8 @@ export function InCall(props: InCallProps) {
   const { ptt, mics, cams, micId, camId } = useLiveStore(useShallow((s) => ({
     ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId,
   })));
+  // An error with a fix is the chip above the dock; the banner carries the rest, so none shows twice.
+  const chipHasError = useLiveStore((s) => selectHints({ phase: s.phase, active: s.active, boundAgent: s.boundAgent, agentMeta: s.agentMeta, error: s.error, errorCode: s.errorCode }).length > 0);
   const root = useRef<HTMLDivElement>(null);
   const sharing = cameraOn || screenOn; // orb shrinks into the bar while a visual source is on
 
@@ -118,6 +122,20 @@ export function InCall(props: InCallProps) {
     return () => ro.disconnect();
   }, [sharing]);
 
+  // The toast stack sits above the dock, wherever the window and zoom put it
+  // (Toasts.tsx reads --toast-lift), so a small window never covers the controls.
+  const dock = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const lift = () => document.documentElement.style.setProperty("--toast-lift", `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top)}px`);
+    lift();
+    const ro = new ResizeObserver(lift);
+    ro.observe(el);
+    window.addEventListener("resize", lift);
+    return () => { ro.disconnect(); window.removeEventListener("resize", lift); document.documentElement.style.removeProperty("--toast-lift"); };
+  }, []);
+
   // In-call keyboard shortcuts (Enter already belongs to hold-commit).
   // Skipped while Settings, a prompt or any modal is up, when typing or choosing
   // in a field, and when a modifier is involved, except ⌘E (end).
@@ -129,6 +147,7 @@ export function InCall(props: InCallProps) {
       if (useUi.getState().settingsOpen || permission || elicitation || document.querySelector('[aria-modal="true"]') || isTextTarget(t)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e") { e.preventDefault(); featureUsed("n_call_shortcut"); handleEnd(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (isStopKey(e, useLiveStore.getState().phase)) { featureUsed("n_call_shortcut"); e.preventDefault(); useLiveStore.getState().interruptReply?.(); return; }
       switch (e.key) {
         case "m": case "M": toggleMute(); break;
         case "c": case "C": void toggleCamera(); break;
@@ -169,7 +188,7 @@ export function InCall(props: InCallProps) {
           {screenOn && <ScreenTile stream={screenStream} />}
 
           <div className="absolute inset-x-0 top-3 z-20 mx-auto flex w-fit max-w-[min(28rem,calc(100%-7rem))] flex-col gap-2">
-            {error && <p role="alert" className={notice("danger")}>{error}</p>}
+            {error && !chipHasError && <p role="alert" className={notice("danger")}>{error}</p>}
             <CallDownloadAsk />
           </div>
 
@@ -199,7 +218,7 @@ export function InCall(props: InCallProps) {
 
           {/* The dock: one capsule of equal controls, glass under the glass look and
               solid in flat. A stable width regardless of sharing. */}
-          <div data-tour="controls" role="toolbar" aria-label="Call controls"
+          <div ref={dock} data-tour="controls" role="toolbar" aria-label="Call controls"
             className="flex max-w-full items-center gap-1.5 rounded-full border border-hairline p-1.5 shadow-pop surface-float">
             {ptt && <HoldToTalk down={pttDown} up={pttUp} />}
             <ControlWithMenu on={!muted} icon={muted ? MicOff : Mic} danger={muted} label={muted ? "Unmute" : "Mute"} keys="M" onClick={toggleMute}
@@ -207,6 +226,7 @@ export function InCall(props: InCallProps) {
             <ControlWithMenu on={cameraOn} icon={cameraOn ? Video : VideoOff} label={cameraOn ? "Turn camera off" : "Turn camera on"} keys="C" onClick={() => void toggleCamera()}
               devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
             <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
+            {canStop(phase) && <IconBtn on={false} label="Stop" keys="Esc" onClick={() => useLiveStore.getState().interruptReply?.()} icon={Square} />}
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
             <EndCallButton onEnd={handleEnd} />
           </div>
@@ -281,13 +301,13 @@ function Caption({ phase, pill }: { phase: LivePhase; pill?: boolean }) {
   const statusBusy = !!toolStatus || warming;
 
   if (pill) return (
-    <span className="min-w-0 max-w-[16.25rem] truncate text-label" aria-live="polite">
+    <span dir="auto" className="min-w-0 max-w-[16.25rem] truncate text-label" aria-live="polite">
       {words ?? <span className={cn(statusBusy ? "arc-shimmer font-medium" : "text-muted-foreground")}>{statusLabel}</span>}
     </span>
   );
   return (
     <>
-      <p className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
+      <p dir="auto" className="mt-8 min-h-7 max-w-xl shrink-0 overflow-hidden [overflow-wrap:anywhere] px-6 text-center text-title-lg leading-snug tracking-tight [@container_stage_(max-height:28rem)]:mt-3">{words}</p>
       <p className={cn("mt-1 text-label uppercase tracking-wide", statusBusy ? "arc-shimmer font-medium" : "text-faint")}>{statusLabel}</p>
     </>
   );

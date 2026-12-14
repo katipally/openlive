@@ -97,16 +97,17 @@ What every mode is built on, the ears, mouth and eyes:
 - **On-device voice loop.** Silero VAD, speech to text, Smart-Turn end-of-turn,
   and text to speech, all on this machine. Speech to text is Whisper on WebGPU, or
   a native engine: Nemotron (transcribes while you talk), Parakeet, Moonshine or
-  Canary. Text to speech is Kokoro (28 voices, light), Supertonic (10 voices,
-  44.1 kHz), or a native Pocket TTS, Kitten TTS, Piper, Kokoro (CPU) or Matcha that
-  starts speaking before the sentence is done. Each native engine comes in variants
+  Canary. Text to speech is Phonon (12 voices, the default for English), Kokoro
+  (28 voices, light), Supertonic (10 voices, 44.1 kHz), or a native Pocket TTS, Kitten TTS,
+  Piper, Kokoro (CPU), Matcha or MOSS-TTS-Nano (voice cloning, 7 voices in English and
+  Chinese, about 760 MB) that starts speaking before the sentence is done. Each native engine comes in variants
   (size, precision, latency, voice), picked from its Model menu in Settings > Speech engine
   and downloaded on demand; they run in the local agent service, on the CPU or an
   accelerator it measures faster on your machine, and fall back to Whisper or the
-  browser voice for the language when missing. On the desktop, Supertonic can run
-  there too, on your GPU, with the browser's Supertonic as its fallback.
-- **Twelve languages.** English, Spanish, French, German, Italian, Portuguese, Hindi,
-  Chinese, Japanese, Korean, Ukrainian or Russian, picked once in Settings > Voice. Every stage and the
+  browser voice for the language when missing (Kokoro, for Phonon). On the desktop,
+  Supertonic can run there too, on your GPU, with the browser's Supertonic as its fallback.
+- **Thirteen languages.** English, Spanish, French, German, Italian, Portuguese, Hindi,
+  Chinese, Japanese, Korean, Ukrainian, Russian or Arabic, picked once in Settings > Voice. Every stage and the
   reply follow it. Engines that don't speak it are greyed out, and switching
   swaps in one that does and tells you what changed.
 - **Speak as yourself.** Settings > Voice records 5 to 30 seconds of you
@@ -145,8 +146,9 @@ A voice call with your AI, in the OpenLive window. The full guide is
   (ask / accept edits / bypass), and the agent's other options switch mid-call, all
   reported by the agent itself over ACP.
 - **Sessions are the agent's own.** A call with Claude Code lands in
-  `~/.claude/projects/…` where `claude --resume` finds it, and the agent's existing
-  CLI sessions show up in OpenLive's History. Resume from either side.
+  `~/.claude/projects/…` where `claude --resume` finds it. Turn on Settings > Chat >
+  **Other coding agents** (off for a new install) and the agents' existing CLI
+  sessions show up in OpenLive's History too. Resume from either side.
 - **Permission relay.** When the agent wants to run a command or edit files,
   OpenLive speaks the question; answer by voice ("yes" / "no") or tap.
 - **Narrated progress.** Optional, in calls and in Flow alike (Settings > Voice):
@@ -262,6 +264,12 @@ screenshots with them. A conversation or session still open is never deleted,
 and Chat's only ever touches conversations started in OpenLive: the agents' own
 CLI sessions are left alone.
 
+Chat's History lists your other coding agents' own CLI sessions only if you turn on
+Settings > Chat > **Other coding agents**. It is off for a new install; an existing one
+keeps it on and asks once. Off, OpenLive opens none of those agents' files and starts none
+of their programs. What is read, and how to turn it off, is in
+[docs/PRIVACY.md](docs/PRIVACY.md#history-and-other-coding-agents).
+
 ### Command palette and tray
 
 `⌘K` (`Ctrl+K` on Windows and Linux) opens the command palette. The tray (menu
@@ -375,6 +383,8 @@ keys, model ids or error text.
   name, and nothing is sent until you send it. Usage data is kept 24 months, then deleted.
 - Logs and crash details are never uploaded. **Report a problem** in Settings > Privacy
   opens a GitHub issue you write yourself.
+- Other coding agents' own sessions appear in History only if you allow it, on this
+  computer, never uploaded: Settings > Chat > **Other coding agents**, off for a new install.
 
 Everything OpenLive keeps on your computer is in one folder, like `~/.claude`:
 `~/.openlive` on macOS and Linux, `%USERPROFILE%\.openlive` on Windows. Settings >
@@ -404,9 +414,9 @@ it went.
 
 ```
 mic ─▶ VAD ─▶ streaming STT ─▶ end-of-turn ─▶ your AI ──────────▶ streaming TTS ─▶ speaker
-     (Silero)  (Whisper or      (Smart-Turn)  (BYO model, or a     (Kokoro / Supertonic /
-               native engines)      ▲          coding agent over    Pocket / Kitten /
-                camera / screen ────┘          ACP on local stdio)  your cloned voice)
+     (Silero)  (Whisper or      (Smart-Turn)  (BYO model, or a     (Phonon / Kokoro /
+               native engines)      ▲          coding agent over    Supertonic / Pocket /
+                camera / screen ────┘          ACP on local stdio)  Kitten / your voice)
                 frames (vision)
 ```
 
@@ -437,7 +447,8 @@ Agents if needed), and start a call. Missed something? Settings > About > **Show
 around again** plays it all again. The first Start asks before the voice models download from
 Hugging Face, with their size (roughly 200 MB with Kokoro, more with
 Supertonic, a bigger Whisper or WebGPU's full-precision weights), and they are
-cached after that. A voice or language switched mid-call, a voice preview or a
+cached after that. Phonon, the English default, is a separate download of about 108 MB
+in the desktop app, offered in the same place; until it is there, Kokoro speaks. A voice or language switched mid-call, a voice preview or a
 clip to transcribe asks the same way, in place, before anything more downloads.
 
 **Build it from source:**

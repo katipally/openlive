@@ -36,6 +36,7 @@ const CALL_GROUPS: Group[] = [
     { label: "Mute / unmute", keys: ["M"] },
     { label: "Camera on / off", keys: ["C"] },
     { label: "Share screen", keys: ["S"] },
+    { label: "Stop the reply", keys: ["Esc"] },
     { label: "Activity panel", keys: ["T"] },
     { label: "History", keys: ["H"] },
     { label: "End call", keys: [MOD, "E"] },

@@ -18,7 +18,7 @@ import { Section } from "./Section";
 function voiceLine(c: PipelineConfig): string {
   const family = familyInfo("tts", c.tts.family);
   const name = family?.id === "clone" ? "Your voice" : family?.voices?.find((v) => v.id === c.tts.voice)?.name ?? (c.tts.voice || "Default");
-  return `${name} · ${c.tts.speed.toFixed(2)}×`;
+  return family?.speed === false ? name : `${name} · ${c.tts.speed.toFixed(2)}×`;
 }
 
 export function SharedSettings({ id, insertion, speaks }: { id: string; insertion?: FlowConfig["insertion"]; speaks: boolean }) {

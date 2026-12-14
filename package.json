@@ -36,6 +36,6 @@
     "concurrently": "^10.0.5",
     "cross-env": "^10.1.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }

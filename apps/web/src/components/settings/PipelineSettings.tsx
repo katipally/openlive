@@ -30,7 +30,7 @@ import { log } from "@/lib/log";
 import { toast } from "@/lib/toast";
 import { LinkRow, useSettingsNav } from "./nav";
 import { StatusDot } from "./common";
-import { aboutSize, listed, planModels, type DownloadPlan } from "@/lib/live/weights";
+import { aboutSize, engineBytes, listed, planModels, sizeLabel, type DownloadPlan } from "@/lib/live/weights";
 
 // Pipeline stages, in signal order. Each is a segment so it gets the full panel;
 // its line under the label is the stage's status (stageStatus).
@@ -142,8 +142,8 @@ const ENGINE_COPY: Record<string, { title: string; desc: string }> = {
   nemotron: { title: "Nemotron Streaming", desc: "NVIDIA's 0.6B streaming model transcribes while you talk, so your words are ready as you stop." },
   parakeet: { title: "Parakeet TDT", desc: "NVIDIA's models, run once you stop talking, for high accuracy: English, or 25 languages in v3." },
   moonshine: { title: "Moonshine", desc: "Useful Sensors' small English models: the fastest and lightest native downloads, less accurate on long speech." },
-  kokoro: { title: "Kokoro", desc: "82M StyleTTS2: natural, 28 English voices (~82 MB)." },
-  supertonic: { title: "Supertonic", desc: "Supertone's 66M flow-matching TTS: quick first word, 10 voices (~400 MB)." },
+  kokoro: { title: "Kokoro", desc: "82M StyleTTS2: natural, 28 English voices." },
+  supertonic: { title: "Supertonic", desc: "Supertone's 66M flow-matching TTS: quick first word, 10 voices." },
   clone: { title: "Your voice", desc: "Cloned from a short recording. Record and manage them in Voice, under Your voices (runs locally)." },
   pocket: { title: "Pocket TTS", desc: "Streams speech as it is generated, the quickest to start talking. 2 voices." },
   kitten: { title: "Kitten TTS", desc: "KittenML's tiny models, streamed as they are generated. 8 voices." },
@@ -152,10 +152,18 @@ const ENGINE_COPY: Record<string, { title: string; desc: string }> = {
   piper: { title: "Piper", desc: "Small, clear voices, one language each." },
   "kokoro-native": { title: "Kokoro (CPU)", desc: "Kokoro on this machine's CPU, with voices in seven languages." },
   matcha: { title: "Matcha", desc: "A fast English voice from icefall." },
+  phonon: { title: "Phonon", desc: "Gradium's 31M model: natural English, streamed from the first 80 ms. 12 voices." },
+  moss: { title: "MOSS-TTS-Nano", desc: "OpenMOSS's 100M voice-cloning model, streamed as it is generated: 7 voices in English and Chinese, on the CPU. Needs about 1 GB of memory while speaking." },
   v6: { title: "Silero VAD v6.2", desc: "Recommended. Better at quiet voices, noisy rooms and phone-quality audio." },
   v5: { title: "Silero VAD v5", desc: "The previous model, for hardware where v6.2 misbehaves." },
   "smart-turn": { title: "Smart-Turn v3", desc: "Listens for a finished thought, not just silence. About 250 ms a check, on the CPU." },
   silence: { title: "Silence timeout", desc: "Replies after a fixed pause. No model at all." },
+};
+
+// What a browser engine downloads on this device, from the hub's file sizes the consent reads too.
+const useEngineBytes = (lang: PipelineConfig["language"]) => {
+  const tier = hasWebGPU() ? "webgpu" : "wasm";
+  return useQuery({ queryKey: ["engine-bytes", lang, tier], queryFn: () => engineBytes(lang, tier), staleTime: Infinity, retry: 1 }).data;
 };
 
 const mb = (n: number) => `${Math.round(n / 1e6)} MB`; // decimal, as the engine names in pipelineConfig.ts
@@ -243,7 +251,7 @@ function DeviceSummary() {
 
 // A download outlives the stage panel that started it (switching stages
 // unmounts the panel), so its progress and last error live at module scope.
-const useEngineJobs = create<Record<string, { pct?: number; error?: string } | undefined>>(() => ({}));
+export const useEngineJobs = create<Record<string, { pct?: number; error?: string } | undefined>>(() => ({}));
 const setJob = (id: string, job?: { pct?: number; error?: string }) => useEngineJobs.setState({ [id]: job });
 const downloadAborts = new Map<string, AbortController>();
 
@@ -300,10 +308,10 @@ function useSlowHere() {
 // `unsupported` names the languages it does speak when the session's is not
 // among them: the card stays visible, greyed, and cannot be picked. `missing`
 // says what plays instead while the active engine is not downloaded.
-function EngineChoice({ id, active, streaming, note, where, status, unsupported, locked, missing, slow, onPick }: {
-  id: string; active: boolean; streaming?: boolean; note?: string; where: string; status?: NativeEngineStatus; unsupported?: string; locked?: boolean; missing?: string; slow?: string; onPick: () => void;
+function EngineChoice({ id, active, streaming, note, where, status, size, unsupported, locked, missing, slow, onPick }: {
+  id: string; active: boolean; streaming?: boolean; note?: string; where: string; status?: NativeEngineStatus; size?: number | null; unsupported?: string; locked?: boolean; missing?: string; slow?: string; onPick: () => void;
 }) {
-  const meta = [where, status && mb(status.sizeBytes), note, status?.installed && "Downloaded"].filter(Boolean).join(" · ");
+  const meta = [where, status ? mb(status.sizeBytes) : sizeLabel(size ?? null), note, status?.installed && "Downloaded"].filter(Boolean).join(" · ");
   const copy = ENGINE_COPY[id] ?? { title: id, desc: "" };
   return (
     <button onClick={onPick} aria-pressed={active} disabled={!!unsupported && !active}
@@ -661,6 +669,7 @@ const unsupportedNote = (f: EngineFamilyInfo, lang: LanguageCode) =>
 
 export function SttStage({ cfg, update, scope }: { cfg: PipelineConfig; update: Update; scope?: "flow" | "dictate" }) {
   const { data: engines } = useNativeEngines();
+  const bytes = useEngineBytes(cfg.language);
   const where = useWhereItRuns();
   const slow = useSlowHere();
   const whisper = !isNativeVariant(cfg.stt.variant);
@@ -676,7 +685,7 @@ export function SttStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
           return (
             <EngineChoice key={e.id} id={e.id} active={cfg.stt.family === e.id} streaming={e.variants.some((v) => v.streaming)} note={e.note}
               unsupported={unsupportedNote(e, cfg.language)} where={where(e, variant)} locked={!permitted(cfg, variant)}
-              slow={slow(e, variant)} missing={missing} status={variantStatus(engines, variant)} onPick={() => pick(e)} />
+              slow={slow(e, variant)} missing={missing} status={variantStatus(engines, variant)} size={e.id === "whisper" ? bytes?.whisper[cfg.stt.whisperSize] : undefined} onPick={() => pick(e)} />
           );
         })}
       </div>
@@ -690,7 +699,7 @@ export function SttStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
             <InfoTip label="Bigger hears better and takes longer to answer. English runs the English-only build of each size; any other language loads the multilingual build of the same size, automatically." />
           </span>
           <Select id="set-engine-whisper-size" value={cfg.stt.whisperSize} onChange={(e) => update({ ...cfg, stt: { ...cfg.stt, whisperSize: e.target.value as PipelineConfig["stt"]["whisperSize"] } })} className="w-full">
-            {WHISPER_SIZES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {WHISPER_SIZES.map((s) => { const size = sizeLabel(bytes?.whisper[s.id] ?? null); return <option key={s.id} value={s.id}>{s.name}{size && ` (${size})`}</option>; })}
           </Select>
         </div>}
         {!whisper && <VariantPicker cfg={cfg} stage="stt" update={update} onAsk={ask} />}
@@ -806,6 +815,7 @@ export async function playPreview(text: string, cfg: PipelineConfig) {
 
 export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: Update; scope?: "flow" }) {
   const { data: engines } = useNativeEngines();
+  const bytes = useEngineBytes(cfg.language);
   const where = useWhereItRuns();
   const slow = useSlowHere();
   const native = isNativeVariant(cfg.tts.variant);
@@ -826,7 +836,7 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
           const variant = familyVariant(cfg, "tts", e);
           return (
             <EngineChoice key={e.id} id={e.id} active={cfg.tts.family === e.id} note={e.note} unsupported={unsupportedNote(e, cfg.language)}
-              locked={!permitted(cfg, variant)} where={where(e, variant)} slow={slow(e, variant)} missing={missing} status={variantStatus(engines, variant)} onPick={() => pick(e)} />
+              locked={!permitted(cfg, variant)} where={where(e, variant)} slow={slow(e, variant)} missing={missing} status={variantStatus(engines, variant)} size={e.id === "kokoro" || e.id === "supertonic" ? bytes?.[e.id] : undefined} onPick={() => pick(e)} />
           );
         })}
       </div>

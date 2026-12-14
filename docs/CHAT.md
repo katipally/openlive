@@ -126,6 +126,7 @@ a cloned voice ask the same way, in place, before anything more downloads.
 | `M` | Mute or unmute |
 | `C` | Camera on or off |
 | `S` | Share screen |
+| `Esc` | Stop the reply |
 | `T` | Activity panel |
 | `H` | History |
 | `⌘E` (`Ctrl+E`) | End call |
@@ -167,7 +168,9 @@ history** opens the drawer.
 - Every conversation, newest first, grouped by project folder, with a search
   over titles and folders.
 - **All** or **OpenLive**: all sessions, including ones made in the agents' own
-  CLIs, or only those started here.
+  CLIs, or only those started here. The choice appears when Settings > Chat >
+  **Other coding agents** is on; off, History lists only what you started here, with a
+  quiet link to turn it on.
 - Each row: **Resume**, **Rename**, **Delete**, and **Delete all** for its
   folder. Delete hides the row at once and offers **Undo** on a toast for a
   few seconds before it's gone. **Delete all** asks first.
@@ -179,6 +182,16 @@ and as a call starts. **Clear all** asks to confirm, then deletes every kept
 conversation, and is turned off when the open one is all that's left. Both only touch conversations started in OpenLive: the
 conversation open now is never deleted, and the agents' own CLI sessions
 (Claude Code's `~/.claude/projects/…` and the like) are never touched.
+
+**Other coding agents.** Settings > Chat > **Other coding agents** (the same switch is in
+Settings > Privacy on the desktop app) decides whether
+History reads the sessions Claude Code, Codex, Cursor, OpenCode and Hermes keep on this
+computer (titles only; for Claude Code and Codex, your first message cut to 64
+characters) and asks the other agents' CLIs to list theirs. A new install starts with it
+off. An existing install keeps it on and shows one notice in the drawer, **Keep** or
+**Turn off**, saved once. Off, none of their files are opened, no CLI is started to list
+sessions, and deleting one of their sessions is refused. A hidden agent (Settings >
+Agents) is never read either way. See [PRIVACY.md](PRIVACY.md#history-and-other-coding-agents).
 
 Conversations live in `~/.openlive/data/` (`%USERPROFILE%\.openlive\data\` on
 Windows). See [PRIVACY.md](PRIVACY.md).
@@ -231,3 +244,4 @@ call setup, per call, so they have no setting here.
 | Start stays greyed out | Read the line above it: a missing folder, key or agent. |
 | A banner says **Reconnecting...** or **You are offline** | Your chat is safe and on-device voice keeps working. It reconnects on its own; if it stays, quit from the tray and open the app again. |
 | A conversation is missing from History | Check **All** vs **OpenLive**, and Settings > Chat > History: it may have been kept for less time. |
+| An agent's CLI session is missing from History | Settings > Chat > **Other coding agents** may be off, or the agent hidden in Settings > Agents. |

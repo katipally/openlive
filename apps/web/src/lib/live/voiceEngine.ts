@@ -7,7 +7,7 @@ import { cueTone, type HoldCue } from "./holdCue";
 import { holdVerdict, micWaitMs } from "./holdLive";
 import { perf } from "./perf";
 import { capturePart, nextCaptureReply } from "./ttsCapture";
-import { loadPipelineConfig, variantInfo } from "./pipelineConfig";
+import { familyInfo, loadPipelineConfig, variantInfo } from "./pipelineConfig";
 import type { LanguageCode } from "@openlive/shared";
 import { compileLexicon, type Lexicon } from "@openlive/shared/speech/lexicon";
 import { normalizeAligned } from "@openlive/shared/speech/normalize";
@@ -129,7 +129,8 @@ type Job = { text: string; epoch: number; chars: number; sec: number };
 type ReplyVoice = { engine: string; family: string; voice: string; speed: number; lang: LanguageCode; lexicon: Lexicon | null };
 const voiceNow = (): ReplyVoice => {
   const { tts, language, pronunciations } = loadPipelineConfig();
-  return { engine: tts.variant, family: tts.family, voice: tts.voice, speed: tts.speed, lang: language, lexicon: compileLexicon(pronunciations, language) };
+  const speed = familyInfo("tts", tts.family)?.speed === false ? 1 : tts.speed;
+  return { engine: tts.variant, family: tts.family, voice: tts.voice, speed, lang: language, lexicon: compileLexicon(pronunciations, language) };
 };
 
 /** `b`, heard after `a`'s `aSamples` of audio, joined onto it. */
@@ -1165,10 +1166,10 @@ export class VoiceEngine {
   }
   /** A question the reply now waits on (a permission ask, an elicitation): all
    *  of it voiced now, never its last sentence held for text that comes only
-   *  after the answer. */
+   *  after the answer. Its own card shows it, so it never joins the reply's text. */
   ask(text: string) {
-    this.feedAgentDelta(text);
     this.endAgentStep();
+    this.say(text);
   }
   /** A tool is about to run: voice everything said so far now. Held for the
    *  length bar, its tail spoke only after the tool, cut off mid-sentence. */
@@ -1413,6 +1414,12 @@ export class VoiceEngine {
     this.replyOpen = false;
     this.hush();
     return this.replyFed ? spoken : undefined;
+  }
+
+  /** The reply failed: cut it as a barge-in would, and idle unless the user is mid-segment. */
+  failReply() {
+    this.cutReply();
+    if (!this.hearing && this.phase === "listening") this.setPhase("idle");
   }
 
   /** The reply as voiced by now: whole sentences, then the words of the playing

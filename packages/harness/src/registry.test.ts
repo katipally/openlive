@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  BUILTIN_PROVIDERS, DEFAULT_OLLAMA_URL, isLoopbackUrl, normalizeOllamaUrl, resolveApiMode, unreachableMessage, withSettings,
+  BUILTIN_PROVIDERS, DEFAULT_OLLAMA_URL, isLoopbackUrl, localDefault, normalizeOllamaUrl, resolveApiMode, unreachableMessage, withSettings,
   type StoredProvider,
 } from "./registry"
 
@@ -107,5 +107,16 @@ describe("unreachable", () => {
   it("names where a request that never arrived was sent", () => {
     const local = withSettings(ollama, { ollamaBaseUrl: "http://nas:11434" })
     expect(unreachableMessage(local)).toBe("Could not reach Ollama (local) at http://nas:11434. Is it running?")
+  })
+})
+
+describe("localDefault", () => {
+  const local = { keyless: true }
+  it("falls to the server's first model only when the recommended one is not there", () => {
+    expect(localDefault(local, [{ id: "fake-echo" }], undefined, "llama3.2")).toBe("fake-echo")
+    expect(localDefault(local, [{ id: "fake-echo" }, { id: "llama3.2" }], undefined, "llama3.2")).toBe("")
+    expect(localDefault(local, [{ id: "fake-echo" }], "qwen3", "llama3.2")).toBe("")
+    expect(localDefault(local, [], undefined, "llama3.2")).toBe("")
+    expect(localDefault({ keyless: false }, [{ id: "x" }], undefined, "y")).toBe("")
   })
 })

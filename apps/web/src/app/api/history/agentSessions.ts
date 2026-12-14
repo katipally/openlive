@@ -5,7 +5,8 @@ import { AGENT_LIST, type AgentDef } from "@openlive/shared";
 
 // Discover each coding agent's OWN prior sessions from its on-disk storage (the
 // same ones its `/resume` would show), so History can surface them alongside
-// OpenLive's. Read-only + best-effort: a format change or unreadable file is
+// OpenLive's. The caller names the agents to read (switch on, not hidden).
+// Read-only + best-effort: a format change or unreadable file is
 // skipped, never fatal. Agents that support ACP `session/list` are asked too
 // (readListedAgentSessions, laid over this scan by mergeListed); disk stays the
 // base for the ones that don't, or that answer too slowly.
@@ -204,9 +205,10 @@ export function mergeListed(disk: ExternalSession[], listed: ExternalSession[], 
     .slice(0, RECENT);
 }
 
-/** External sessions per agent, discovered from disk. */
-export function readExternalAgentSessions(): ExternalAgentSessions[] {
+/** External sessions of the named agents, discovered from disk. Any other agent's store is never opened. */
+export function readExternalAgentSessions(agentIds: string[]): ExternalAgentSessions[] {
   return AGENT_LIST
+    .filter((a) => agentIds.includes(a.id))
     .map((a) => ({ agentId: a.id, sessions: PARSERS[a.sessionParser]() }))
     .filter((a) => a.sessions.length > 0);
 }

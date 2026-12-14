@@ -6,7 +6,7 @@ import { BUILTIN_PROVIDERS } from "@openlive/harness/registry";
 import { allowedEfforts } from "@openlive/harness/types";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
+import { useApiModeChoice, useLocalModelDefault } from "@/lib/live/useApiModeChoice";
 import { apiSummary } from "@/lib/live/howItRuns";
 import { HowItRuns, Field, Picker, AutoControl, ThinkNote, THINK_HINT, effortName } from "./SetupControls";
 import { linkClass } from "@/components/ui";
@@ -26,6 +26,7 @@ export function ModelQuickPick({ onOpenSettings }: { onOpenSettings: () => void 
 
   const { providerId, usable: hasKey } = useApiModeChoice();
   const { data: models = [], isLoading: modelsLoading, error: modelsError } = useQuery({ queryKey: ["models", providerId], queryFn: () => api.models(providerId), enabled: !!providerId, retry: false });
+  useLocalModelDefault(models);
   const provider = PROVIDERS.find((p) => p.id === providerId);
 
   const save = useMutation({

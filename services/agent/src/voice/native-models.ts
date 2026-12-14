@@ -2,9 +2,11 @@ import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSy
 import { dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { extract } from "tar";
 import unbzip2 from "unbzip2-stream";
 import { DATA_DIR } from "@openlive/db";
+import { PHONON_DECODER, PHONON_REPO, PHONON_REVISION, PHONON_TOKENIZER_FILES, PHONON_VARIANTS, PHONON_VOICES, PHONON_VOICE_BYTES, withSidecar } from "@openlive/shared/speech/phonon";
 import { SAMPLE_RATE } from "./pcm.js";
 import type { Accel } from "./accel.js";
 
@@ -20,11 +22,11 @@ import type { Accel } from "./accel.js";
  *  embedding model (addressee.ts). */
 export type EngineKind = "asr" | "tts" | "speaker" | "addressee";
 /** How sherpa builds and runs a variant: sherpaConfig below, native-worker.ts.
- *  "supertonic" and "addressee" run on onnxruntime-node instead (onOrt). */
-export type ModelType = "online-transducer" | "nemo-transducer" | "moonshine" | "canary" | "pocket" | "kitten" | "kokoro" | "vits" | "matcha" | "supertonic" | "speaker" | "addressee";
+ *  "supertonic", "phonon", "moss" and "addressee" run on onnxruntime-node instead (onOrt). */
+export type ModelType = "online-transducer" | "nemo-transducer" | "moonshine" | "canary" | "pocket" | "kitten" | "kokoro" | "vits" | "matcha" | "supertonic" | "phonon" | "moss" | "speaker" | "addressee";
 export type Quality = "fastest" | "fast" | "balanced" | "best";
 /** `lang` is ISO 639-1; `espeak` is the phonemizer voice a kokoro speaker reads with. */
-export interface EngineVoice { id: string; name: string; lang?: string; gender?: "female" | "male"; sid?: number; wav?: string; espeak?: string }
+export interface EngineVoice { id: string; name: string; lang?: string; gender?: "female" | "male"; sid?: number; wav?: string; bundled?: string; espeak?: string }
 /** One downloadable variant. */
 export interface NativeEngine {
   id: string;
@@ -33,6 +35,7 @@ export interface NativeEngine {
   type: ModelType;
   name: string;
   url: string; // a .tar.bz2 archive, a bare .onnx, or the base URL `files` are fetched from one by one
+  bases?: Record<string, string>; // for those: a base URL per dir prefix, for the files under it (a second repo)
   vocoder?: string; // a second download that lands next to the archive's files
   sizeBytes: number; // download bytes (archive plus vocoder), the progress total
   quality: Quality;
@@ -124,6 +127,16 @@ const KOKORO_V1_VOICES = kokoroVoices("af_alloy af_aoede af_bella af_heart af_je
 // Every voice speaks every language: it is a style, the language a tag on the text.
 const SUPERTONIC_VOICES: EngineVoice[] = ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"]
   .map((id) => ({ id, name: id, gender: id[0] === "F" ? "female" : "male" }));
+
+// MOSS-TTS-Nano clones the voice of a clip on every call, so a voice is a clip. Its manifest
+// carries the codes of the model's own prompts (builtin_voices, by these ids). A clip of ours
+// is a 4th entry, the file of services/agent/voices to encode on first use (CONTRIBUTING.md). Left out of
+// the manifest's: Trump (a real person), Xiaoyu (labelled celebrity), Soyo, Saki, Arisa (character
+// names, provenance of the audio unstated).
+const MOSS_VOICES: EngineVoice[] = [
+  ["Ava", "en", "female"], ["Bella", "en", "female"], ["Adam", "en", "male"], ["Nathan", "en", "male"],
+  ["Junhao", "zh", "male"], ["Zhiming", "zh", "male"], ["Lingyu", "zh", "female"],
+].map(([id, lang, gender, bundled]) => ({ id: id!, name: id!, lang, gender: gender as EngineVoice["gender"], ...(bundled && { bundled }) }));
 
 // Piper voices, int8 builds (the fp32 archives are 3x the download for the
 // same voice); at most three speakers per language. Speakers of a
@@ -273,7 +286,7 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
   family("supertonic", "tts", "Supertonic", [
     {
       id: "supertonic-3", type: "supertonic", name: "Supertonic 3", url: "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323",
-      sizeBytes: 401_276_744, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "uk", "ru"], license: "OpenRAIL-M",
+      sizeBytes: 401_276_744, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "uk", "ru", "ar"], license: "OpenRAIL-M",
       files: [...["duration_predictor.onnx", "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx", "tts.json", "unicode_indexer.json"].map((f) => `onnx/${f}`),
         ...SUPERTONIC_VOICES.map((v) => `voice_styles/${v.id}.json`)],
       voices: SUPERTONIC_VOICES,
@@ -285,6 +298,33 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
       vocoder: `${RELEASES}/vocoder-models/vocos-22khz-univ.onnx`,
       sizeBytes: 76_764_067 + 53_884_024, quality: "fast", languages: ["en"], license: "Apache-2.0 (icefall); LJSpeech is public domain",
       files: ["model-steps-3.onnx", "tokens.txt", ESPEAK, "vocos-22khz-univ.onnx"], voices: [{ id: "ljspeech", name: "Linda", lang: "en", gender: "female", sid: 0 }],
+    },
+  ]),
+  // Gradium's Phonon 31M, run on onnxruntime-node (speech/phonon.ts) from the export's
+  // Hugging Face revision. The flow model comes in two builds, one for the CPU and
+  // one for an accelerator (the worker picks by provider), the decoder in one.
+  // Sizes verified 2026-12-13 against the repo tree at that revision.
+  family("phonon", "tts", "Phonon", [
+    {
+      id: "phonon-31m-en", type: "phonon", name: "Phonon 31M", url: `https://huggingface.co/${PHONON_REPO}/resolve/${PHONON_REVISION}`,
+      sizeBytes: 39_093_385 + 21_668_170 + 43_703_959 + 171_445 + PHONON_VOICES.length * PHONON_VOICE_BYTES, quality: "balanced", languages: ["en"], license: "Apache-2.0",
+      files: [...Object.values(PHONON_VARIANTS).flatMap((v) => withSidecar(v.flow)), ...withSidecar(PHONON_DECODER), ...PHONON_TOKENIZER_FILES, ...PHONON_VOICES.map((v) => v.file)],
+      voices: PHONON_VOICES.map(({ id, name, gender }) => ({ id, name, lang: "en", gender })),
+    },
+  ]),
+  // The TTS repo's files at the engine dir's root and the codec's under codec/, each repo
+  // pinned to the revision of 2026-12-13; sizes from their trees at those. Left out of both
+  // repos: the graphs of the sampling modes this does not run, the codec's full decode, READMEs.
+  family("moss", "tts", "MOSS-TTS-Nano", [
+    {
+      id: "moss-tts-nano", type: "moss", name: "MOSS-TTS-Nano 100M", url: "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX/resolve/1a901c370ea95b087bb36ed0b6e227c51c9801ef",
+      bases: { "codec/": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae" },
+      sizeBytes: 672_516_436 + 89_890_259, quality: "balanced", languages: [...new Set(MOSS_VOICES.map((v) => v.lang!))], license: "Apache-2.0",
+      files: [...["moss_tts_prefill.onnx", "moss_tts_decode_step.onnx", "moss_tts_local_fixed_sampled_frame.onnx", "moss_tts_global_shared.data", "moss_tts_local_shared.data",
+        "tokenizer.model", "tts_browser_onnx_meta.json", "browser_poc_manifest.json"],
+        ...["codec_browser_onnx_meta.json", "moss_audio_tokenizer_decode_step.onnx", "moss_audio_tokenizer_decode_shared.data", "moss_audio_tokenizer_encode.onnx",
+          "moss_audio_tokenizer_encode.data"].map((f) => `codec/${f}`)],
+      voices: MOSS_VOICES,
     },
   ]),
   // The voiceprint's speaker embedding model (voiceprint.ts), chosen by tools/voiceprint.
@@ -301,7 +341,7 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
     {
       id: "addressee-mpnet-multi-int8", type: "addressee", name: "Paraphrase Multilingual MPNet (int8)",
       url: "https://huggingface.co/Xenova/paraphrase-multilingual-mpnet-base-v2/resolve/e5d116277351513fd260955ece953ecddde7046e",
-      sizeBytes: 278_647_663 + 17_082_913 + 418, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"],
+      sizeBytes: 278_647_663 + 17_082_913 + 418, quality: "balanced", languages: ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"],
       license: "Apache-2.0", files: ["onnx/model_quantized.onnx", "tokenizer.json", "tokenizer_config.json"],
     },
   ]),
@@ -328,6 +368,11 @@ export const langCode = (lang: string | undefined | null) => lang?.trim() ? lang
 
 export const engineDir = (id: string) => resolve(DATA_DIR, "models", id);
 
+/** The clips OpenLive ships (EngineVoice.bundled): services/agent/voices in dev, and in the bundled agent
+ *  (pack-agent.cjs) voices/ beside agent.mjs. Read-only there, so the codes cached from a clip live in the engine dir. */
+export const bundledVoicesDir = (moduleUrl: string = import.meta.url): string =>
+  fileURLToPath(new URL(moduleUrl.endsWith(".ts") ? "../../voices/" : "./voices/", moduleUrl));
+
 // Engines downloaded before variants existed live under their old id: move
 // them to the variant's dir once, so nothing downloads twice.
 for (const e of NATIVE_ENGINES) {
@@ -339,7 +384,7 @@ for (const e of NATIVE_ENGINES) {
 }
 
 /** Runs on onnxruntime-node rather than sherpa-onnx (device.ts probes each runtime's providers). */
-export const onOrt = (e: NativeEngine) => e.type === "supertonic" || e.type === "addressee";
+export const onOrt = (e: NativeEngine) => e.type === "supertonic" || e.type === "phonon" || e.type === "moss" || e.type === "addressee";
 
 export const engineInstalled = (e: NativeEngine) => e.files.every((f) => existsSync(join(engineDir(e.id), f)));
 
@@ -395,7 +440,7 @@ export function sherpaConfig(e: NativeEngine, { provider, numThreads }: Accel): 
     case "vits": return { model: { vits: { model: f(/\.onnx$/), tokens, dataDir, lexicon: f(/^lexicon\.txt$/) }, numThreads, provider }, ruleFsts: all(/\.fst$/), maxNumSentences: 1 };
     case "matcha": return { model: { matcha: { acousticModel: f(/^model/), vocoder: f(/^vocos/), tokens, dataDir }, numThreads, provider }, maxNumSentences: 1 };
     // Not sherpa's: native-worker.ts loads it on onnxruntime-node.
-    case "supertonic": case "addressee": return { dir, numThreads, provider };
+    case "supertonic": case "phonon": case "moss": case "addressee": return { dir, numThreads, provider };
     case "speaker": return { model: f(/\.onnx$/), numThreads, provider, debug: 0 };
   }
 }
@@ -415,6 +460,10 @@ export async function downloadEngine(e: NativeEngine, onBytes: (n: number) => vo
     const counted = new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, ctrl) { onBytes(chunk.byteLength); ctrl.enqueue(chunk); } });
     return Readable.fromWeb(res.body.pipeThrough(counted) as never);
   };
+  const source = (f: string) => {
+    const prefix = Object.keys(e.bases ?? {}).find((p) => f.startsWith(p));
+    return prefix ? `${e.bases![prefix]}/${f.slice(prefix.length)}` : `${e.url}/${f}`;
+  };
   try {
     const file = async (url: string) => pipeline(await get(url), createWriteStream(join(part, url.split("/").pop()!)), { signal });
     // Some archives list their entries as "./<dir>/<file>", which strip: 1 alone would leave one level deep.
@@ -422,7 +471,7 @@ export async function downloadEngine(e: NativeEngine, onBytes: (n: number) => vo
     else if (!e.url.endsWith(".tar.bz2")) {
       for (const f of e.files) {
         mkdirSync(dirname(join(part, f)), { recursive: true });
-        await pipeline(await get(`${e.url}/${f}`), createWriteStream(join(part, f)), { signal });
+        await pipeline(await get(source(f)), createWriteStream(join(part, f)), { signal });
       }
     } else await pipeline(await get(e.url), unbzip2(), extract({ cwd: part, strip: 1, onReadEntry: (entry) => { entry.path = entry.path.replace(/^\.\//, ""); } }), { signal });
     if (e.vocoder) await pipeline(await get(e.vocoder), createWriteStream(join(part, e.vocoder.split("/").pop()!)), { signal });

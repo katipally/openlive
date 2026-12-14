@@ -7,13 +7,14 @@ import { X, MessagesSquare, Plus, MoreHorizontal, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
+import { useAgentHistory } from "@/lib/useAgentHistory";
 import { setConversationBind, setConversationFolder, setConversationResume } from "@/lib/live/useLiveSession";
 import { AgentIcon } from "./live/AgentIcon";
 import { OpenLiveOrb } from "./OpenLiveOrb";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { STAGGER_MAX, useMotionTokens } from "@/lib/motion";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, type SegOption, menuItem, menuPanel, useMenu, groupLabel, ConfirmButton } from "@/components/ui";
+import { Button, Tooltip, Input, SidePanelHeader, sidePanel, Segmented, type SegOption, menuItem, menuPanel, useMenu, groupLabel, ConfirmButton, Notice, linkClass } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop, isNonMacDesktop, basename } from "@/lib/platform";
 import type { AgentId } from "@/lib/live/liveClient";
@@ -51,6 +52,7 @@ const LAYOUT_ROWS = 40;
 // focus or the open one). A delete waits behind an Undo toast.
 export function HistorySidebar() {
   const defaultAgent = useDefaultAgent();
+  const agents = useAgentHistory();
   const open = useUi((s) => s.historyOpen);
   const setOpen = useUi((s) => s.setHistoryOpen);
   const resumeChat = useUi((s) => s.resumeChat);
@@ -70,7 +72,7 @@ export function HistorySidebar() {
   const filter = useUi((s) => s.sessionsFilter);
   const setFilter = (f: "all" | "openlive") => useUi.setState({ sessionsFilter: f });
   const onScreen = useUi(chatOnScreen);
-  const { data: workspaces = [], isLoading, error } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history(onScreen), enabled: open });
+  const { data: workspaces = [], isLoading, error } = useQuery({ queryKey: ["history", "v2", agents.on], queryFn: () => api.history(onScreen), enabled: open && agents.on !== undefined });
   const pendingDeletes = usePendingDeletes((st) => st.keys);
   const overrides = useHistoryOverrides((st) => st.titles);
   const all = useMemo(() => flattenHistory(workspaces), [workspaces]);
@@ -185,8 +187,27 @@ export function HistorySidebar() {
         <div className="flex shrink-0 flex-col gap-2.5 px-3 pb-2" data-tour="history-actions">
           <Input type="search" icon={<Search />} value={query} onChange={(e) => { if (!query && e.target.value) featureUsed("n_history_search"); setQuery(e.target.value); }} placeholder="Search conversations and folders" spellCheck={false}
             aria-label="Search history" onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} />
-          <Segmented label="Which sessions to show" size="sm" className="grid w-full"
-            value={filter} onChange={setFilter} options={SESSION_FILTERS} />
+          {agents.on && (
+            <Segmented label="Which sessions to show" size="sm" className="grid w-full"
+              value={filter} onChange={setFilter} options={SESSION_FILTERS} />
+          )}
+          {agents.on === false && (
+            <p className="break-words text-caption text-muted-foreground">
+              Only OpenLive conversations.{" "}
+              <button type="button" onClick={() => void agents.setOn(true)} className={linkClass}>Show sessions from other coding agents</button>
+            </p>
+          )}
+          {agents.notice && (
+            <Notice tone="info" className="flex-col">
+              <p>
+                OpenLive shows sessions from your other coding agents (Claude Code, OpenCode, Codex and others) by reading their titles on this computer. Nothing leaves your machine.
+              </p>
+              <span className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => void agents.keep()}>Keep</Button>
+                <Button size="sm" variant="ghost" onClick={() => void agents.setOn(false)}>Turn off</Button>
+              </span>
+            </Notice>
+          )}
         </div>
 
         {/* layoutScroll: the gliding rows are measured inside this scroller. */}
@@ -201,7 +222,7 @@ export function HistorySidebar() {
               </p>
               {!q && (
                 <p className="text-caption text-muted-foreground">
-                  {filter === "openlive" ? "Switch to All to see sessions from the agents' own CLIs." : "Start a conversation and it shows up here."}
+                  {filter === "openlive" && agents.on ? "Switch to All to see sessions from the agents' own CLIs." : "Start a conversation and it shows up here."}
                 </p>
               )}
             </div>
@@ -237,7 +258,7 @@ export function HistorySidebar() {
     </AnimatePresence>
 
       {open && <SpotlightTour id="history" steps={[
-        { target: "history-actions", title: "All your conversations", body: "Every agent's sessions, newest first, including ones from the agents' own CLIs. Search by title or folder, or show only the ones started here." },
+        { target: "history-actions", title: "All your conversations", body: agents.on ? "Every agent's sessions, newest first, including ones from the agents' own CLIs. Search by title or folder, or show only the ones started here." : "Your conversations, newest first. Search by title or folder. Sessions from other coding agents can be shown from here or in Settings." },
       ]} />}
     </>
   );
@@ -300,7 +321,7 @@ function ChatRow({ c, cwd, folder, now, selected, resume, rise }: { c: HistoryCh
         className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-1.5 pl-2.5 text-left">
         {mark}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <Tooltip label={title} truncated><span className="truncate text-body font-medium text-foreground">{title}</span></Tooltip>
+          <Tooltip label={title} truncated><span dir="auto" className="truncate text-body font-medium text-foreground">{title}</span></Tooltip>
           <Tooltip label={cwd}><span className="truncate text-caption text-muted-foreground">{where}</span></Tooltip>
         </span>
       </button>

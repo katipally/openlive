@@ -59,7 +59,7 @@ function VoiceSelect({ cfg, onPick }: { cfg: PipelineConfig; onPick: (voice: str
     },
   });
   const rows = clone ? profiles.map((p) => ({ id: p.id, name: p.name }))
-    : familyInfo("tts", cfg.tts.family)?.voices?.map((v) => ({ id: v.id, name: `${v.name} · ${v.accent}` }))
+    : familyInfo("tts", cfg.tts.family)?.voices?.map((v) => ({ id: v.id, name: [v.name, v.accent].filter(Boolean).join(" · ") }))
       ?? [{ id: "", name: "Default for the language" },
         ...voiceMenu(variantStatus(engines, cfg.tts.variant)?.voices ?? [], cfg.language).map((v) => ({ id: v.id, name: [v.name, v.group].join(" · ") }))];
   if (cfg.tts.voice && !rows.some((r) => r.id === cfg.tts.voice)) rows.unshift({ id: cfg.tts.voice, name: cfg.tts.voice });

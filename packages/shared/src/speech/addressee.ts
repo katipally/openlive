@@ -19,7 +19,7 @@ export const OTHER_SHIFT = 1;
 const NAMED = /open\s?live/i;
 
 /** The agent's reply ended on a question: the next sentence is its answer. */
-export const askedBack = (reply: string) => /[?？]["'”’)\]]*$/.test(reply.trim());
+export const askedBack = (reply: string) => /[?？؟]["'”’)\]]*$/.test(reply.trim());
 
 /** How a sentence sounded and when it came, beside its words. Each is null
  *  when it cannot be known (no reply yet, voiceprint off, too little voice).

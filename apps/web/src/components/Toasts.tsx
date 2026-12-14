@@ -5,6 +5,7 @@ import { X, AlertCircle, Info } from "lucide-react";
 import { useToasts, UNDO_MS, type Toast } from "@/lib/toast";
 import { useMotionTokens } from "@/lib/motion";
 import { Button } from "@/components/ui";
+import { cn } from "@/lib/cn";
 
 // Bottom-center toast stack for user-actionable failures. Auto-dismisses (store
 // handles timing); click × or swipe it sideways to dismiss sooner. Mounted once
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui";
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts);
   return (
-    <div className="ol-toasts pointer-events-none fixed inset-x-0 bottom-6 z-toast flex flex-col items-center gap-2 px-4">
+    <div className="ol-toasts pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,calc(var(--toast-lift,0px)+0.75rem))] z-toast flex flex-col items-center gap-2 px-4">
       <AnimatePresence initial={false}>
         {toasts.map((t) => <ToastCard key={t.id} t={t} />)}
       </AnimatePresence>
@@ -43,7 +44,7 @@ function ToastCard({ t }: { t: Toast }) {
       {t.kind === "error"
         ? <AlertCircle className="size-4 shrink-0 text-danger" />
         : <Info className="size-4 shrink-0 text-accent" />}
-      <p className="min-w-0 flex-1 break-words text-label leading-snug text-foreground">{t.text}</p>
+      <p className={cn("min-w-0 flex-1 break-words text-label leading-snug text-foreground", t.undoable && "line-clamp-2")}>{t.text}</p>
       {t.undoable && (
         <Button variant="accent" size="sm" onClick={() => undo(t.id)}>
           Undo

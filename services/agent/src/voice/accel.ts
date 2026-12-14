@@ -45,8 +45,13 @@ export function chooseProvider(results: BenchResult[]): Provider {
   return best.rtf <= cpu.rtf * (1 - MIN_GAIN) ? best.provider : "cpu";
 }
 
-/** The providers this device has for the runtime `e` runs on. */
-export const providersFor = (e: NativeEngine, d: DeviceProfile): Provider[] => (onOrt(e) ? d.ortProviders ?? [] : d.providers);
+/** The providers this device has for the runtime `e` runs on. MOSS-TTS-Nano stays on CPU:
+ *  its 770 MB of graphs make a benchmark per provider costly, and none has been measured on them.
+ *  Phonon is held off CoreML: its empty audio_prompt_latents ({1,0,512}) fail every run there. */
+export const providersFor = (e: NativeEngine, d: DeviceProfile): Provider[] =>
+  e.type === "moss" ? (d.ortProviders ?? []).filter((p) => p === "cpu")
+    : onOrt(e) ? (d.ortProviders ?? []).filter((p) => e.type !== "phonon" || p !== "coreml")
+    : d.providers;
 
 /** Everything a result depends on: the device (and so its thread count and
  *  runtime), the variant and its files on disk. O(files of the engine). */

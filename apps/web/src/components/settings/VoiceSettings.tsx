@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { ChevronRight, Layers, Loader2, Play } from "lucide-react";
 import {
   loadPipelineConfig, savePipelineConfig, onPipelineConfig, familyInfo, isNativeVariant, activeTurnPreset, withWait,
-  TTS_FAMILIES, TURN_PRESETS, type PipelineConfig,
+  TTS_FAMILIES, TURN_PRESETS, voiceTag, type PipelineConfig,
 } from "@/lib/live/pipelineConfig";
 import { voiceMenu } from "@/lib/live/engineMenu";
 import { usePendingDeletes } from "@/lib/deferredDelete";
@@ -18,7 +18,7 @@ import { Badge, Segmented, Slider, Switch, Button, linkClass, Tooltip, ListGroup
 import { DownloadOffer } from "@/components/live/DownloadOffer";
 import { agreeTo, ModelsNotDownloaded } from "@/lib/live/models";
 import type { WeightFile } from "@/lib/live/weights";
-import { LanguagePicker, Experimental, SAMPLE, playPreview, useNativeEngines, variantStatus } from "./PipelineSettings";
+import { LanguagePicker, Experimental, SAMPLE, downloadEngine, playPreview, useEngineJobs, useNativeEngines, variantStatus } from "./PipelineSettings";
 import { VoicesSettings } from "./VoicesSettings";
 import { PronunciationSettings } from "./PronunciationSettings";
 import { Section } from "./Section";
@@ -60,13 +60,13 @@ function VoicePicker() {
   const engine = familyInfo("tts", cfg.tts.family) ?? TTS_FAMILIES[0]!;
   const native = isNativeVariant(cfg.tts.variant);
   const status = variantStatus(engines, cfg.tts.variant);
-  const unplayable = native && !status?.installed;
+  const job = useEngineJobs((s) => s[cfg.tts.variant]);
 
   // A native engine without a static list names its voices in the agent's
   // catalog, cut to the session language; "" lets the agent pick one.
   const rows: VoiceRow[] = clone
     ? allProfiles.filter((p) => !pending.has(`voice:${p.id}`)).map((p) => ({ id: p.id, name: p.name, detail: "Your recording" }))
-    : engine.voices?.map((v) => ({ id: v.id, name: v.name, detail: `${v.accent} · ${v.gender}` }))
+    : engine.voices?.map((v) => ({ id: v.id, name: v.name, detail: voiceTag(v) }))
       ?? [{ id: "", name: "Default for the language", detail: "The engine picks one that speaks it" },
         ...voiceMenu(status?.voices ?? [], cfg.language).map((v) => ({ id: v.id, name: v.name, detail: [v.group, v.gender].filter(Boolean).join(" · ") }))];
   if (!clone && cfg.tts.voice && !rows.some((r) => r.id === cfg.tts.voice)) rows.unshift({ id: cfg.tts.voice, name: cfg.tts.voice });
@@ -79,10 +79,13 @@ function VoicePicker() {
   }, [cfg.tts.family, rows.length]);
 
   // A preview of a voice not downloaded yet asks here, with the size, before it fetches anything.
+  const qc = useQueryClient();
   const [needs, setNeeds] = useState<{ id: string; files: WeightFile[] } | null>(null);
-  const hear = async (id: string) => {
+  const [engineAsk, setEngineAsk] = useState<string | null>(null);
+  const play = async (id: string) => {
     setBusy(id);
     setNeeds(null);
+    setEngineAsk(null);
     try { await playPreview(SAMPLE, { ...cfg, tts: { ...cfg.tts, voice: id } }); }
     catch (e) {
       if (e instanceof ModelsNotDownloaded) setNeeds({ id, files: e.missing });
@@ -90,10 +93,21 @@ function VoicePicker() {
     }
     finally { setBusy(null); }
   };
+  // An engine on the agent that is not installed asks first; once it is, the sample plays.
+  const hear = (id: string) => (native && status && !status.installed ? setEngineAsk(id) : play(id));
+  const getEngine = (id: string) => {
+    if (!status) return;
+    void downloadEngine(status, qc).then(() => { if (!useEngineJobs.getState()[status.id]?.error) void play(id); });
+  };
   const openYours = () => document.getElementById("set-voice-yours")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 
   return (
     <Section id="set-voice-voice" title="Voice" desc={`From the ${engine.name} engine.`}>
+      {engineAsk !== null && status && (
+        <DownloadOffer title={`Download ${engine.name} to hear its voices?`} meanwhile="The sample plays as soon as it's done." files={[]} engine={{ name: status.name, bytes: status.sizeBytes }}
+          state={job?.error ? "failed" : job?.pct !== undefined || status.downloading ? "downloading" : "ask"} className="mb-3"
+          yes="Download and play" onYes={() => getEngine(engineAsk)} onNo={() => setEngineAsk(null)} />
+      )}
       {needs && (
         <DownloadOffer title={needs.files.every((f) => f.key === "tts") ? `Download ${engine.name} to hear its voices?` : "Download the voice models to hear a sample?"} meanwhile="The sample plays as soon as it's done." files={needs.files} state="ask" className="mb-3"
           yes="Download and play" onYes={() => { agreeTo(needs.files); void hear(needs.id); }} onNo={() => setNeeds(null)} />
@@ -110,9 +124,9 @@ function VoicePicker() {
               const on = r.id === cfg.tts.voice;
               return (
                 <div key={r.id || "default"} className="flex min-h-row items-center gap-3 py-1.5">
-                  <Tooltip label={unplayable ? "Download this engine first, in Speech engine" : "Play a sample"}>
-                    <Button variant="secondary" size="sm" icon aria-label={`Hear ${r.name}`} aria-disabled={busy !== null || unplayable || undefined}
-                      onClick={() => { if (busy === null && !unplayable) void hear(r.id); }}>
+                  <Tooltip label="Play a sample">
+                    <Button variant="secondary" size="sm" icon aria-label={`Hear ${r.name}`} aria-disabled={busy !== null || undefined}
+                      onClick={() => { if (busy === null) void hear(r.id); }}>
                       {busy === r.id ? <Loader2 className="animate-spin" /> : <Play />}
                     </Button>
                   </Tooltip>
@@ -143,9 +157,13 @@ function VoicePicker() {
 /** Speaking speed for every voice; applies from the next reply. */
 function SpeakingSpeed() {
   const [cfg, save] = usePipeline();
+  const fixed = familyInfo("tts", cfg.tts.family)?.speed === false;
   return (
-    <Slider label="Speaking speed" value={cfg.tts.speed} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`}
-      onChange={(speed) => save({ ...cfg, tts: { ...cfg.tts, speed } })} />
+    <div className="flex flex-col gap-1.5">
+      <Slider label="Speaking speed" value={fixed ? 1 : cfg.tts.speed} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`} disabled={fixed}
+        onChange={(speed) => save({ ...cfg, tts: { ...cfg.tts, speed } })} />
+      {fixed && <p className="text-caption text-faint">This voice has a fixed pace.</p>}
+    </div>
   );
 }
 

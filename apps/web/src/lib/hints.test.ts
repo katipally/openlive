@@ -20,21 +20,21 @@ describe("error hints", () => {
 
   it("sends a refused login to Agents only when the brain is an agent", () => {
     expect(hint({ error: "nope", errorCode: "auth", boundAgent: "codex" })?.id).toBe("err-agent");
-    expect(hint({ error: "nope", errorCode: "auth" })?.id).toBe("err");
+    expect(hint({ error: "nope", errorCode: "auth" })).toBeUndefined();
   });
 
-  it("names a missing folder by its code", () => {
-    expect(hint({ error: "unrecognisable", errorCode: "agent_no_folder", boundAgent: "codex" })?.id).toBe("err-folder");
+  it("leaves an error with no fix to the call's banner", () => {
+    expect(hint({ error: "unrecognisable", errorCode: "agent_no_folder", boundAgent: "codex" })).toBeUndefined();
+    expect(hint({ error: "Pick a project folder for Codex" })).toBeUndefined();
+    expect(hint({ error: "Something else" })).toBeUndefined();
   });
 
   it("trusts the code over words that say otherwise", () => {
-    expect(hint({ error: "codex is not installed", errorCode: "rate_limited", boundAgent: "codex" })?.id).toBe("err");
+    expect(hint({ error: "codex is not installed", errorCode: "rate_limited", boundAgent: "codex" })).toBeUndefined();
   });
 
   it("falls back to the words for a brain that sent no code", () => {
     expect(hint({ error: "Codex is not installed" })?.id).toBe("err-agent");
     expect(hint({ error: "Please sign in first" })?.id).toBe("err-agent");
-    expect(hint({ error: "Pick a project folder for Codex" })?.id).toBe("err-folder");
-    expect(hint({ error: "Something else" })?.id).toBe("err");
   });
 });

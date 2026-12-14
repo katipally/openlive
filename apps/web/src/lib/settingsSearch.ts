@@ -95,7 +95,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Speech-to-text", keywords: `stt whisper model size transcription speech recognition engine streaming native download variant latency runs on cpu coreml cuda directml accelerator threads benchmark ${engineWords(STT_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-stt" },
   { label: "Turn-taking", keywords: "smart-turn end of turn detector silence timeout threshold mid-thought hold", tab: "engine", anchor: "set-engine-stage-turn" },
   { label: "Side talk", keywords: "experimental addressee talking to someone else other people room ignore not for me not for you device directed family kids phone call aside shadow judge only judgment log train personal head", tab: "engine", anchor: "set-engine-side-talk", reveal: "set-engine-stage-turn" },
-  { label: "Text-to-speech", keywords: `tts kokoro supertonic pocket kitten engine native download variant runs on cpu coreml cuda directml accelerator threads benchmark license restricted non-commercial allow locked ${engineWords(TTS_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-tts" },
+  { label: "Text-to-speech", keywords: `tts phonon kokoro supertonic pocket kitten engine native download variant runs on cpu coreml cuda directml accelerator threads benchmark license restricted non-commercial allow locked ${engineWords(TTS_FAMILIES)}`, tab: "engine", anchor: "set-engine-stage-tts" },
   { label: "This device", keywords: "hardware cpu gpu cores ram memory tier performance accelerator coreml cuda directml", tab: "engine", anchor: "set-engine-device" },
   { label: "Reset speech engine", keywords: "defaults pipeline", tab: "engine", anchor: "set-engine-reset" },
 
@@ -115,6 +115,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Chat ready for a call", keywords: "status readiness voice models download api key agent install sign in microphone", tab: "chat", anchor: "set-chat-status" },
   { label: "Who answers in Chat", keywords: "brain agent model api key coding agent new chats default", tab: "chat", anchor: "set-chat-brain" },
   { label: "Chat history", keywords: "conversations sessions past keep retention days clear all delete", tab: "chat", anchor: "set-chat-history" },
+  { label: "Sessions from other coding agents", keywords: "history opencode claude code codex cursor hermes cli discover scan read privacy show hide titles other agents external", tab: "chat", anchor: "set-chat-agent-history" },
   { label: "Chat's shared settings", keywords: "language voice narrate speech engine linked", tab: "chat", anchor: "set-chat-shared" },
 
   { label: "Flow on or off", keywords: "listen for the flow hotkey armed disarm pause turn off on enable disable control ctrl double tap trigger gesture", tab: "flow", anchor: "set-flow-status", desktop: true },
@@ -133,6 +134,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Ask for feedback", keywords: "survey rating nps thumbs prompt questions stop asking don't ask again", tab: "privacy", anchor: "set-privacy-usage", desktop: true },
   { label: "Install ID", keywords: "uuid", tab: "privacy", anchor: "set-privacy-usage", desktop: true },
   { label: "Your anonymous name", keywords: "username random profile identifier install id", tab: "privacy", anchor: "set-privacy-usage", desktop: true },
+  { label: "Other coding agents in History", keywords: "sessions opencode claude code codex cursor hermes cli discover scan read show hide titles external local", tab: "privacy", anchor: "set-privacy-agent-history", desktop: true },
   { label: "Request deletion", keywords: "delete erase remove my data gdpr ccpa right to be forgotten privacy email", tab: "privacy", anchor: "set-privacy-data", desktop: true },
   { label: "Report a problem", keywords: "bug issue github feedback broken help", tab: "privacy", anchor: "set-privacy-report", desktop: true },
 

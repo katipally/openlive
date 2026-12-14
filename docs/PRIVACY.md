@@ -1,6 +1,6 @@
 # OpenLive privacy policy
 
-Last updated: 2026-11-04.
+Last updated: 2026-12-13.
 
 This page covers the anonymous usage data the OpenLive desktop app can send to the project. It is written to be read, not skimmed past. The exact list of every event and field is in [docs/TELEMETRY.md](TELEMETRY.md), and the two pages are kept in step.
 
@@ -116,6 +116,28 @@ Now and then the app shows a small card in the main window asking how a session 
 ## Crash and bug detail
 
 OpenLive has no crash reporter and never uploads logs. The crash events only count that a crash happened. If you want to give detail, Settings > Privacy > Report a problem opens a GitHub issue that you write and submit yourself. It is prefilled with only your OpenLive version, your OS name and version, the provider id and the last Flow failure code. Nothing is sent until you submit it, and GitHub's own privacy policy then applies to the issue.
+
+## History and other coding agents
+
+OpenLive's History can also list the sessions your other coding agents keep in their own CLIs. This is separate from usage data and is not shared with the project: it happens on your computer, and nothing it reads is uploaded or shown to anyone else.
+
+- **A new install starts with it off.** OpenLive opens none of those agents' files and starts none of their programs. History lists only the conversations you had in OpenLive.
+- **An install that already had History when this switch arrived keeps it on**, and says so once in the History drawer, with **Keep** and **Turn off**. Your answer is saved and not asked again.
+- **What is read, when it is on:**
+
+| Agent | Where | What is read |
+|---|---|---|
+| Claude Code | `~/.claude/projects` | The folder, and your first message, cut to 64 characters, for a title |
+| Codex | `~/.codex/sessions` | The folder, and your first message, cut to 64 characters, for a title |
+| Cursor | `~/.cursor/acp-sessions` | The folder and the time only |
+| OpenCode | its own database, read-only | Session titles, folders and times |
+| Hermes | `~/.hermes/state.db`, read-only | Session titles, folders and times |
+
+- **Asking the agents.** For agents that can list their own sessions, OpenLive also starts that agent's program on your computer and asks it for the list, when its CLI is installed. It never starts a program that is not installed.
+- **Hidden agents** (Settings > Agents) are neither read nor asked.
+- **Deleting** one of these sessions from History removes the agent's own file, and is refused while this is off.
+- **Never uploaded.** The titles stay in the History list on your screen. They are not sent to the project, and not to a model unless you resume that session and talk to the agent.
+- **Turn it off or on** in Settings > Chat > Other coding agents (also in Settings > Privacy on the desktop app), or from the link in History. Off takes effect at once: nothing of theirs is opened or started again.
 
 ## What this policy does not cover
 

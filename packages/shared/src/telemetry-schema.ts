@@ -35,12 +35,12 @@ const BRAIN_IDS = [...PROVIDER_IDS, ...AGENT_IDS] as const;
 const MODEL_FAMILIES = [
   "haiku", "sonnet", "opus", "fable", "gpt", "gemini", "llama", "qwen", "deepseek", "mistral", "minimax", "grok", "other",
 ] as const;
-const LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"] as const;
+const LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"] as const;
 const STT_FAMILIES = ["whisper", "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary"] as const;
-const TTS_FAMILIES = ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha"] as const;
+const TTS_FAMILIES = ["kokoro", "supertonic", "clone", "pocket", "kitten", "piper", "kokoro-native", "matcha", "phonon", "moss"] as const;
 const ENGINE_FAMILIES = [
   "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary",
-  "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "voiceprint", "addressee",
+  "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "phonon", "moss", "voiceprint", "addressee",
 ] as const;
 const ACCEL_PROVIDERS = ["cpu", "coreml", "cuda", "directml", "webgpu"] as const;
 const FAILURE_CODES = [
@@ -126,6 +126,7 @@ const SETTINGS = {
   flow_key: { values: TOGGLE_KEYS },
   dictate_key: { values: TOGGLE_KEYS },
   chat_history_keep: { values: HISTORY_KEEPS },
+  agent_history: { values: ON_OFF },
   flow_history_keep: { values: HISTORY_KEEPS },
   dictate_history_keep: { values: HISTORY_KEEPS },
 } as const;

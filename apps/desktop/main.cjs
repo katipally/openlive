@@ -143,7 +143,7 @@ app.on("second-instance", (_e, argv) => { if (!toggleFromCli(argv) && serversUp)
 function wirePermissions() {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_wc, permission, cb) => {
-    cb(permission === "media" || permission === "clipboard-read" || permission === "clipboard-sanitized-write");
+    cb(permission === "media" || permission === "display-capture" || permission === "clipboard-read" || permission === "clipboard-sanitized-write");
   });
   ses.setPermissionCheckHandler((_wc, permission) => permission === "media");
 
@@ -784,6 +784,21 @@ function createMainWindow() {
   // and Flow's two hidden windows are what keep the app alive to be quit from.
   // The call lives in this window's renderer, so closing the window ends it; the
   // orb must not keep showing a call that is gone.
+  // A live call is asked about first: closing is the only thing here that ends it unasked.
+  let closeAsked = false;
+  mainWin.on("close", (e) => {
+    if (!callState || closeAsked || app.isQuitting) return;
+    e.preventDefault();
+    closeAsked = true;
+    dialog.showMessageBox(mainWin, {
+      type: "question", buttons: ["End call", "Keep talking"], defaultId: 1, cancelId: 1,
+      message: "End the call and close?",
+      detail: "Closing this window hangs up the call.",
+    }).then(({ response }) => {
+      if (response === 0 && mainWin && !mainWin.isDestroyed()) mainWin.close();
+      else closeAsked = false;
+    }, () => { closeAsked = false; });
+  });
   mainWin.on("closed", () => {
     mainWin = null;
     if (callState) telemetry.closeCall("window_closed");

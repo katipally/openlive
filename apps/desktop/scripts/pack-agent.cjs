@@ -1,7 +1,7 @@
 "use strict";
 // Bundle the agent service into a single CJS file the Electron app runs. The
 // JSON-file DB keeps the bundle native-free; the native pieces (the
-// sherpa-onnx voice addon and onnxruntime-node for Supertonic on this computer)
+// sherpa-onnx voice addon and onnxruntime-node for Supertonic and Phonon on this computer)
 // are loaded lazily via createRequire at runtime (never bundled), so they ship
 // as real node_modules dirs next to agent.mjs and the app still boots fine
 // without them.
@@ -58,8 +58,9 @@ function copySherpa() {
 }
 
 // onnxruntime-node carries every platform's binary (bin/napi-v6/<os>/<arch>);
-// only the target OS's ship. It has none for Intel Macs (1.30.0), where
-// Supertonic stays in the browser. On Linux x64 its postinstall adds the CUDA
+// only the target OS's ship. It has none for Intel Macs (1.31.1), where
+// Supertonic stays in the browser and Phonon is not runnable (the voice falls
+// back to Kokoro). On Linux x64 its postinstall adds the CUDA
 // provider libraries, which ship as installed.
 function copyOrt() {
   const nmOut = path.join(outdir, "node_modules");
@@ -104,5 +105,9 @@ esbuild.build({
   const skills = path.join(outdir, "skills");
   fs.rmSync(skills, { recursive: true, force: true });
   fs.cpSync(path.join(root, "services/agent/skills"), skills, { recursive: true });
+  // The reference clips of the voices MOSS-TTS-Nano ships (bundledVoicesDir in native-models.ts); the folder exists once there is one.
+  const voices = path.join(outdir, "voices");
+  fs.rmSync(voices, { recursive: true, force: true });
+  if (fs.existsSync(path.join(root, "services/agent/voices"))) fs.cpSync(path.join(root, "services/agent/voices"), voices, { recursive: true });
   console.log("[pack-agent] wrote dist/agent/agent.mjs + native-worker.mjs + skills/");
 }).catch((e) => { console.error(e); process.exit(1); });

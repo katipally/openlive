@@ -8,6 +8,7 @@
 
 import { LANGUAGE_CODES, type LanguageCode } from "@openlive/shared";
 import type { LexiconEntry } from "@openlive/shared/speech/lexicon";
+import { PHONON_DEFAULT_VOICE, PHONON_VOICES } from "@openlive/shared/speech/phonon";
 import { useVoicePrefs } from "../prefs";
 
 export type WhisperSize = "tiny" | "base" | "small" | "large-v3-turbo";
@@ -30,8 +31,10 @@ export type TurnEngine = "smart-turn" | "silence";
 export type Stage = "stt" | "tts";
 
 /** An engine and the variant of it in use. `variants` remembers the last
- *  variant picked per family, so switching back to a family restores it. */
-export interface StageChoice { family: string; variant: string; variants: Record<string, string> }
+ *  variant picked per family, so switching back to a family restores it.
+ *  `displaced` is the variant a language switch moved the stage off, which the
+ *  next switch to a language it speaks puts back; any pick of the user's clears it. */
+export interface StageChoice { family: string; variant: string; variants: Record<string, string>; displaced?: string }
 
 export interface PipelineConfig {
   language: LanguageCode;                                        // what the user speaks, and what every stage (and the reply) follows
@@ -49,7 +52,7 @@ export interface PipelineConfig {
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   language: "en",
   stt: { family: "whisper", variant: "whisper", variants: { whisper: "whisper" }, whisperSize: "base" },
-  tts: { family: "kokoro", variant: "kokoro", variants: { kokoro: "kokoro" }, voice: "af_heart", speed: 1 },
+  tts: { family: "phonon", variant: "phonon-31m-en", variants: { phonon: "phonon-31m-en" }, voice: PHONON_DEFAULT_VOICE, speed: 1 },
   // Backchannels are off by default: they are new to the call (tools/converse measures them).
   turn: { engine: "smart-turn", threshold: 0.5, holdMs: 4000, backchannels: false },
   vad: { model: "v6", speechThreshold: 0.5, redemptionMs: 550 },
@@ -76,15 +79,16 @@ export const CURATED_LANGUAGES: { code: LanguageCode; name: string; native: stri
   { code: "ko", name: "Korean", native: "한국어" },
   { code: "uk", name: "Ukrainian", native: "Українська" },
   { code: "ru", name: "Russian", native: "Русский" },
+  { code: "ar", name: "Arabic", native: "العربية" },
 ];
 
 // Defaults are tuned for modest devices; the bigger models are opt-in for machines
 // that can carry them (WebGPU only — WASM always runs tiny regardless).
 export const WHISPER_SIZES: { id: WhisperSize; name: string }[] = [
-  { id: "tiny", name: "Tiny: fastest, least accurate (~120 MB)" },
-  { id: "base", name: "Base: balanced, default (~290 MB)" },
-  { id: "small", name: "Small: more accurate, heavier (~950 MB)" },
-  { id: "large-v3-turbo", name: "Large v3 Turbo: best accuracy, multilingual (~1.6 GB)" },
+  { id: "tiny", name: "Tiny: fastest, least accurate" },
+  { id: "base", name: "Base: balanced, default" },
+  { id: "small", name: "Small: more accurate, heavier" },
+  { id: "large-v3-turbo", name: "Large v3 Turbo: best accuracy, multilingual" },
 ];
 // vad-web ships Silero v6.2 as "v6"; same network and frame size as v5, only
 // retrained weights, so v5 stays selectable for A/B on hardware where v6 misbehaves.
@@ -116,8 +120,11 @@ export const activeTurnPreset = (c: PipelineConfig): TurnPresetId | "custom" => 
 export const withWait = (c: PipelineConfig, v: TurnPresetValues): PipelineConfig =>
   ({ ...c, vad: { ...c.vad, redemptionMs: v.redemptionMs }, turn: { ...c.turn, threshold: v.threshold, holdMs: v.holdMs } });
 
-/** `accent` groups the voices: an English accent, or a language for a catalog voice. */
-export interface VoiceOption { id: string; name: string; accent: string; gender: "Female" | "Male" }
+/** `accent` is an English accent; a voice that is no accent's (a Supertonic style reads every language) has none. */
+export interface VoiceOption { id: string; name: string; accent?: string; gender: "Female" | "Male" }
+
+/** A voice's line under its name: "American · Female", or just the gender with no accent. */
+export const voiceTag = (v: VoiceOption): string => [v.accent, v.gender].filter(Boolean).join(" · ");
 
 // The 28 English Kokoro voices shipped in kokoro-js 1.2.1 (its `.voices` getter).
 // ponytail: hardcoded — stable for this model version; update the list if kokoro-js
@@ -141,7 +148,6 @@ export const KOKORO_VOICES: VoiceOption[] = VOICE_IDS.map((id) => ({
 export const SUPERTONIC_VOICES: VoiceOption[] = (["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"] as const).map((id) => ({
   id,
   name: `${id[0] === "M" ? "Male" : "Female"} ${id[1]}`,
-  accent: "American",
   gender: id[0] === "M" ? "Male" : "Female",
 }));
 
@@ -156,6 +162,12 @@ export const KITTEN_VOICES: VoiceOption[] = ([
   ["jasper", "Male"], ["bella", "Female"], ["bruno", "Male"], ["luna", "Female"],
   ["hugo", "Male"], ["rosie", "Female"], ["leo", "Male"], ["kiki", "Female"],
 ] as const).map(([id, gender]) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), accent: "American", gender }));
+
+// Phonon's curated voices (speech/phonon.ts), as the agent lists them. A voice
+// is a precomputed style: each reads English whatever its own accent.
+export const PHONON_VOICE_OPTIONS: VoiceOption[] = PHONON_VOICES.map((v) => ({
+  id: v.id, name: v.name, accent: v.accent, gender: v.gender === "female" ? "Female" : "Male",
+}));
 
 // ── engine families ──────────────────────────────────────────────────────────
 // Whisper, Kokoro, Supertonic run in the browser (one variant each, its id the
@@ -187,6 +199,10 @@ export interface EngineFamilyInfo {
   defaultVoice?: string;
   /** A browser engine the agent can also run on this computer, once downloaded there (models.ts agentCopy). */
   onAgent?: true;
+  /** A native engine with no browser build: without the agent, or where it cannot run it, a browser voice stands in (models.ts asRun). */
+  agentOnly?: true;
+  /** false: the voice has a fixed pace; the speaking speed does not reach it. */
+  speed?: false;
 }
 
 const ALL = LANGUAGE_CODES;
@@ -249,7 +265,7 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
   // Verified 2026-09-24 against huggingface.co/Supertone/supertonic-3: 31
   // languages, Chinese not among them; the language rides as a tag (supertonic.ts).
   {
-    id: "supertonic", stage: "tts", name: "Supertonic", native: false, variants: one("supertonic", langs("en es fr de it pt hi ja ko uk ru")),
+    id: "supertonic", stage: "tts", name: "Supertonic", native: false, variants: one("supertonic", langs("en es fr de it pt hi ja ko uk ru ar")),
     note: "OpenRAIL-M, with use restrictions", licenseUrl: "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE",
     defaultVariant: "supertonic", voices: SUPERTONIC_VOICES, defaultVoice: "M1", onAgent: true,
   },
@@ -295,6 +311,13 @@ export const TTS_FAMILIES: EngineFamilyInfo[] = [
     defaultVariant: "kokoro-multi-v1_0",
   },
   { id: "matcha", stage: "tts", name: "Matcha", native: true, note: "Apache 2.0", variants: one("matcha-en-ljspeech", EN), defaultVariant: "matcha-en-ljspeech" },
+  {
+    id: "phonon", stage: "tts", name: "Phonon", native: true, note: "Apache 2.0", variants: one("phonon-31m-en", EN), defaultVariant: "phonon-31m-en",
+    voices: PHONON_VOICE_OPTIONS, defaultVoice: PHONON_DEFAULT_VOICE, agentOnly: true, speed: false,
+  },
+  // The agent only (770 MB of weights). It clones a reference clip, so it speaks the languages it has a voice
+  // for (native-models.ts MOSS_VOICES), and those are what is listed here.
+  { id: "moss", stage: "tts", name: "MOSS-TTS-Nano", native: true, note: "Apache 2.0", variants: one("moss-tts-nano", langs("en zh")), defaultVariant: "moss-tts-nano", agentOnly: true, speed: false },
 ];
 
 const FAMILIES: Record<Stage, EngineFamilyInfo[]> = { stt: STT_FAMILIES, tts: TTS_FAMILIES };
@@ -346,7 +369,7 @@ export function languageSupport(target: PipelineConfig | string, lang: LanguageC
  *  Kokoro in the browser is English only, and nothing speaks Japanese or
  *  Korean but Supertonic. */
 export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
-  en: { stt: "parakeet-0.6b-v2-int8", tts: "kokoro" },
+  en: { stt: "parakeet-0.6b-v2-int8", tts: "phonon-31m-en" },
   es: { stt: "parakeet-0.6b-v3-int8", tts: "kokoro-multi-v1_0" },
   fr: { stt: "parakeet-0.6b-v3-int8", tts: "kokoro-multi-v1_0" },
   de: { stt: "parakeet-0.6b-v3-int8", tts: "piper-de_DE-thorsten-medium-int8" },
@@ -358,7 +381,48 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   ko: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
   uk: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
   ru: { stt: "parakeet-0.6b-v3-int8", tts: "supertonic" },
+  ar: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
 };
+
+const PHONON = "phonon-31m-en";
+const speaksKokoro = (c: PipelineConfig) => c.tts.family === "kokoro" || c.tts.family === "kokoro-native";
+
+/** Once per home, an English session on Kokoro moves to Phonon, the English
+ *  default, and keeps the voice it left (`phonon.was`) for the notice that
+ *  offers it back. Every other saved config is decided on the spot (a language
+ *  or engine the person chose stays), and so is a computer whose agent says it
+ *  cannot run Phonon. Only an agent that has not answered, or does not list
+ *  Phonon, leaves it for the next launch (`catalog` null). A pick made after
+ *  the move is never undone: the marker stays. O(variants). */
+export function movePhononDefault(catalog: NativeCatalog | null): void {
+  const { pipeline, phonon } = useVoicePrefs.getState();
+  if (phonon) return;
+  const decided = (): void => { useVoicePrefs.setState({ phonon: {} }); };
+  if (!pipeline) return decided();
+  const c = mergePipelineConfig(pipeline);
+  if (c.language !== "en" || !speaksKokoro(c)) return decided();
+  const status = catalog?.flatMap((f) => f.variants).find((v) => v.id === PHONON);
+  if (!status) return;
+  if (status.runnable === false) return decided();
+  const { tts } = chooseVariant(c, "tts", PHONON);
+  // Only the engine fields change, so the rest of what was saved keeps following the defaults.
+  useVoicePrefs.setState({
+    phonon: { was: { variant: c.tts.variant, voice: c.tts.voice } },
+    pipeline: { ...pipeline, tts: { ...obj(pipeline.tts), family: tts.family, variant: tts.variant, variants: tts.variants, voice: tts.voice, displaced: undefined } },
+  });
+  settled();
+}
+
+/** Put the voice `movePhononDefault` left back, variant and voice as they were, and close its notice. */
+export function backToKokoro(): void {
+  const { pipeline, phonon } = useVoicePrefs.getState();
+  const was = phonon?.was;
+  if (was && pipeline) {
+    const back = chooseVariant(mergePipelineConfig(pipeline), "tts", was.variant);
+    savePipelineConfig({ ...back, tts: { ...back.tts, voice: was.voice } });
+  }
+  useVoicePrefs.setState({ phonon: {} });
+}
 
 /** The in-browser voice that stands in for a failed native or cloned one in
  *  `lang`, or null when none speaks it. Pure. */
@@ -397,9 +461,10 @@ export function chooseVariant(c: PipelineConfig, stage: Stage, variant: string):
   const { family } = hit;
   const id = hit.variant.id;
   const variants = { ...c[stage].variants, [family.id]: id };
-  if (stage === "stt") return { ...c, stt: { ...c.stt, family: family.id, variant: id, variants } };
+  if (stage === "stt") { const { displaced: _, ...stt } = c.stt; return { ...c, stt: { ...stt, family: family.id, variant: id, variants } }; }
   const keep = family.voices ? family.voices.some((v) => v.id === c.tts.voice) : family.id === c.tts.family && id === c.tts.variant;
-  return { ...c, tts: { ...c.tts, family: family.id, variant: id, variants, voice: keep ? c.tts.voice : family.defaultVoice ?? "" } };
+  const { displaced: _, ...tts } = c.tts;
+  return { ...c, tts: { ...tts, family: family.id, variant: id, variants, voice: keep ? c.tts.voice : family.defaultVoice ?? "" } };
 }
 
 /** Switch the stage to `family`, on familyVariant. Pure. */
@@ -409,7 +474,7 @@ export function chooseFamily(c: PipelineConfig, stage: Stage, family: string): P
 }
 
 /** What the agent says about its engines, as far as picking one needs. */
-export type NativeCatalog = readonly { variants: readonly { id: string; installed: boolean }[] }[];
+export type NativeCatalog = readonly { variants: readonly { id: string; installed: boolean; runnable?: boolean }[] }[];
 export interface EngineChange { stage: Stage; from: string; to: string; needsDownload: boolean }
 
 /**
@@ -417,9 +482,12 @@ export interface EngineChange { stage: Stage; from: string; to: string; needsDow
  * that can, and what was swapped (for the notice). The user's place is kept:
  * another variant of the same family first, then (from a browser engine) the
  * browser, or (from a native one) the language's recommended engine, then the
- * other; with the agent's `catalog`, only downloaded native engines, and a
+ * other (any variant of the recommended engine's family counts); with the
+ * agent's `catalog`, only downloaded native engines, and a
  * download only when nothing downloaded speaks it (`needsDownload`); a
  * restricted engine only when the user allowed those.
+ * An engine an earlier switch displaced comes back, whatever it was swapped
+ * for, once `lang` is one it speaks (never a download the user did not pick).
  * `unsupported` names a stage nothing can do in `lang`. O(variants).
  */
 export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: NativeCatalog): { cfg: PipelineConfig; changes: EngineChange[]; unsupported: Stage[] } {
@@ -430,18 +498,29 @@ export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: 
   const unsupported: Stage[] = [];
   for (const stage of ["stt", "tts"] as const) {
     const cur = c[stage].variant;
+    const back = c[stage].displaced;
+    if (back && speaks(back, lang) && permitted(c, back)) {
+      cfg = chooseVariant(cfg, stage, back);
+      if (back !== cur) changes.push({ stage, from: cur, to: back, needsDownload: false });
+      continue;
+    }
     if (speaks(cur, lang)) continue;
     const family = familyInfo(stage, c[stage].family);
     const browser = stage === "stt" ? "whisper" : browserTtsFallback(lang);
     const recommended = LANGUAGE_DEFAULTS[lang][stage];
+    // Phonon is the default, not a pick: leaving English lands where Kokoro in the browser did.
+    const fromNative = isNativeVariant(cur) && family?.id !== "phonon";
+    // An installed sibling of the recommended engine beats a browser model that needs a download.
+    const recommendedFamily = [recommended, ...(variantInfo(recommended)?.family.variants.map((v) => v.id) ?? [])];
     const candidates = [
       ...(family ? [defaultVariant(family, lang, c.allowRestricted), ...family.variants.map((v) => v.id)] : []),
-      ...(isNativeVariant(cur) ? [recommended, browser] : [browser, recommended]),
+      ...(fromNative ? [...recommendedFamily, browser] : [browser, ...recommendedFamily]),
       ...FAMILIES[stage].filter((f) => f.native).flatMap((f) => f.variants.map((v) => v.id)),
     ].filter((id): id is string => !!id && speaks(id, lang) && permitted(c, id));
     const to = candidates.find(ready) ?? candidates[0];
     if (!to) { unsupported.push(stage); continue; }
     cfg = chooseVariant(cfg, stage, to);
+    cfg = { ...cfg, [stage]: { ...cfg[stage], displaced: back ?? cur } };
     changes.push({ stage, from: cur, to, needsDownload: !ready(to) });
   }
   return { cfg, changes, unsupported };
@@ -514,7 +593,8 @@ function stageChoice(stage: Stage, raw: Record<string, unknown>, lang: LanguageC
   const saved = [raw.variant, raw.engine].map((x) => variantInfo(typeof x === "string" ? x : undefined)).find((h) => h?.family.stage === stage);
   const family = saved?.family ?? familyInfo(stage, typeof raw.family === "string" ? raw.family : undefined) ?? familyInfo(stage, DEFAULT_PIPELINE_CONFIG[stage].family)!;
   const variant = saved?.variant.id ?? remembered[family.id] ?? defaultVariant(family, lang);
-  return { family: family.id, variant, variants: { ...remembered, [family.id]: variant } };
+  const displaced = typeof raw.displaced === "string" ? variantInfo(raw.displaced) : undefined;
+  return { family: family.id, variant, variants: { ...remembered, [family.id]: variant }, ...(displaced?.family.stage === stage && { displaced: displaced.variant.id }) };
 }
 
 /** Merge an untrusted value (parsed JSON, any saved shape) over the defaults and
@@ -624,6 +704,10 @@ export function seedPipelineEngines(c: PipelineConfig): void {
     stt: { family: stt.family, variant: stt.variant, variants: stt.variants },
     tts: { family: tts.family, variant: tts.variant, variants: tts.variants, voice: tts.voice },
   } });
+  settled();
+}
+
+function settled(): void {
   const merged = loadPipelineConfig();
   for (const fn of listeners) fn(merged, true);
 }

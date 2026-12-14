@@ -6,9 +6,19 @@ packages:
   - "tools/*"
 
 # Force ONE @huggingface/transformers copy across the tree. kokoro-js pulls 3.8.1
-# while we use 4.3.0; two copies = two onnxruntime-node envs that clash and segfault.
+# while we use 4.3.2; two copies = two onnxruntime-node envs that clash and segfault.
+# onnxruntime-web/-node get the same treatment: transformers pins a dev web build and
+# node 1.30.0, vad-web takes any web >=1.17, and the apps pin 1.31.1, so one copy of
+# each (and of onnxruntime-common) ships. Keep web and node on the same version.
 overrides:
-  "@huggingface/transformers": "4.3.0"
+  "@huggingface/transformers": "4.3.2"
+  onnxruntime-web: "1.31.1"
+  onnxruntime-node: "1.31.1"
+
+# kokoro-js reads its voice files and model from the hub's main branch and takes no
+# revision option. The patch pins all three to the commit weights.ts pins.
+patchedDependencies:
+  kokoro-js@1.2.1: patches/kokoro-js@1.2.1.patch
 
 # Native modules we trust and need compiled on install.
 allowBuilds:
@@ -21,16 +31,4 @@ allowBuilds:
   protobufjs: true
   sharp: true
 
-minimumReleaseAgeExclude:
-  - '@anthropic-ai/sdk@0.107.0'
-  - '@tailwindcss/node@4.3.2'
-  - '@tailwindcss/oxide-darwin-arm64@4.3.2'
-  - '@tailwindcss/oxide-darwin-x64@4.3.2'
-  - '@tailwindcss/oxide-linux-arm64-gnu@4.3.2'
-  - '@tailwindcss/oxide-linux-arm64-musl@4.3.2'
-  - '@tailwindcss/oxide-linux-x64-gnu@4.3.2'
-  - '@tailwindcss/oxide-linux-x64-musl@4.3.2'
-  - '@tailwindcss/oxide-win32-x64-msvc@4.3.2'
-  - '@tailwindcss/oxide@4.3.2'
-  - '@tailwindcss/postcss@4.3.2'
-  - tailwindcss@4.3.2
+minimumReleaseAgeExclude: []

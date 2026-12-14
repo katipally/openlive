@@ -25,6 +25,10 @@ export interface AppSettings {
   wslDistro?: string;
   /** How long OpenLive's own chats are kept (HistoryKeep); unset is forever. */
   chatHistory?: string;
+  /** "on" shows other coding agents' sessions in History, "off" reads none of them. The server settles it once per install. */
+  agentHistory?: string;
+  /** "pending" until a person whose install already had History answers the one-time notice. */
+  agentHistoryNotice?: string;
 }
 
 export interface AgentStatus { id: string; label: string; installed: boolean; credState: "ready" | "login_required" | "unknown"; version?: string; authDetail?: string; wizard: boolean; loginCommand: string; canInstall: boolean; installCommand?: string; canUninstall: boolean; canLogout: boolean; canUpdate: boolean; /** Set when the agent is installed in the WSL distro `distro` names: its install, sign-in and sessions live there, out of reach of the Windows-side actions. */ host?: "wsl"; distro?: string; hidden: boolean; sessions: string; home: string }
@@ -63,8 +67,13 @@ export const api = {
   settings: () => fetch("/api/settings").then(j<AppSettings & Record<string, string>>).then(seedServerSettings),
   updateSettings: (b: Record<string, string>) =>
     fetch("/api/settings", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify(b) }).then(j<AppSettings & Record<string, string>>).then(serverSettingsChanged),
-  /** `open` is the conversation on screen, which pruning to Settings > Chat's keep never takes. */
-  history: (open = "") => fetch(`/api/history${open ? `?open=${encodeURIComponent(open)}` : ""}`).then(j<HistoryWorkspace[]>),
+  /** `open` is the conversation on screen, which pruning to Settings > Chat's keep never takes. `own` leaves other coding agents out, so nothing of theirs is read. */
+  history: (open = "", own = false) => {
+    const q = new URLSearchParams();
+    if (open) q.set("open", open);
+    if (own) q.set("own", "1");
+    return fetch(`/api/history${q.size ? `?${q}` : ""}`).then(j<HistoryWorkspace[]>);
+  },
   /** Every OpenLive chat but `open`. Agents' own CLI sessions are never touched. */
   clearChats: (open = "") => fetch(`/api/history${open ? `?open=${encodeURIComponent(open)}` : ""}`, { method: "DELETE" }).then(j<{ deleted: number }>),
   messages: (id: string) => fetch(`/api/chats/${id}`).then(j<ChatMessage[]>),

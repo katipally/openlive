@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { historyKeep } from "@openlive/flow-store/shared";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { chatsLost } from "@/lib/clearAll";
 import { chatOnScreen, useUi } from "@/lib/uiStore";
 import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { ListGroup } from "@/components/ui";
@@ -12,6 +13,7 @@ import { ChatStatusLine } from "@/components/live/ChatStatus";
 import { Section } from "./Section";
 import { LinkRow, useSettingsNav } from "./nav";
 import { AnswerSummary, useDefaultBrain } from "./WhoAnswers";
+import { AgentHistoryRow } from "./AgentHistoryRow";
 import { HistorySection } from "./HistorySection";
 import { SharedSettings } from "./SharedSettings";
 
@@ -40,6 +42,7 @@ export function ChatSettings() {
       </Section>
       <SharedSettings id="set-chat-shared" speaks />
       <ChatHistory />
+      <AgentHistory />
     </div>
   );
 }
@@ -49,17 +52,27 @@ function ChatHistory() {
   const qc = useQueryClient();
   const onScreen = useUi(chatOnScreen);
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const { data: workspaces } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history(onScreen) });
-  const own = workspaces?.flatMap((w) => w.chats.filter((c) => c.source === "openlive"));
+  // Our own chats only: counting them never reads other coding agents' sessions.
+  const { data: workspaces } = useQuery({ queryKey: ["history", "v2", "own"], queryFn: () => api.history(onScreen, true) });
+  const own = workspaces?.flatMap((w) => w.chats);
   const count = own?.length;
   const open = !!onScreen && !!own?.some((c) => c.id === onScreen);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["settings"] }), qc.invalidateQueries({ queryKey: ["history", "v2"] })]);
   return (
     <HistorySection id="set-chat-history" mode="chat" noun="conversations" desc="Your conversations in OpenLive, kept on this machine only."
-      keep={historyKeep(settings?.chatHistory)} count={count} held={open ? "open" : undefined} offDetail="Each one goes once it ends"
+      keep={historyKeep(settings?.chatHistory)} losing={(k) => chatsLost(own ?? [], k, Date.now(), onScreen ?? "")} count={count} held={open ? "open" : undefined} offDetail="Each one goes once it ends"
       onKeep={(chatHistory) => void api.updateSettings({ chatHistory }).then(refresh, () => toast("Couldn't save that setting. Try again."))}
       onClear={() => api.clearChats(onScreen).then(refresh).then(() => true, () => false)}>
       Only conversations started in OpenLive. Sessions from the agents&apos; own CLIs stay as they are.
     </HistorySection>
+  );
+}
+
+/** Whether History lists the sessions other coding agents keep in their own CLIs. Off by default for a new install. */
+function AgentHistory() {
+  return (
+    <Section id="set-chat-agent-history" title="Other coding agents" desc="Their own CLI sessions, listed in History.">
+      <ListGroup><AgentHistoryRow /></ListGroup>
+    </Section>
   );
 }

@@ -297,7 +297,7 @@ function Row({ d, first, insertion, onDelete }: { d: Dictation; first: boolean; 
     <div className="group flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 rounded-lg py-2 pl-3 pr-1.5 transition hover:bg-foreground/[0.06]">
       <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <Tooltip label={d.final} truncated className="flex min-w-0 max-w-full">
-          <span className="line-clamp-3 whitespace-pre-line break-words text-body text-foreground">{d.final}</span>
+          <span dir="auto" className="line-clamp-3 whitespace-pre-line break-words text-body text-foreground">{d.final}</span>
         </Tooltip>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
           <span className="tabular-nums">{timeOf(d.at)}</span>

@@ -116,14 +116,15 @@ it("cuts the reply at the word being voiced, not the end of its sentence", async
   expect(eng.cutReply()).toBe("First one. Second part");
 });
 
-it("voices all of a question the reply waits on, its last sentence too", async () => {
+it("voices all of a question the reply waits on, its last sentence too, without adding it to the reply's text", async () => {
   const spoken: string[] = [];
   const eng = new VoiceEngine({ onPhase() {}, onAgentText: (s: string) => spoken.push(s) } as never, playNow as never);
   tts.chunks = [tone([[0, 300]], 300)];
   Object.assign(eng, { acceptingReply: true });
   eng.ask("Claude Code wants permission: Write notes.txt. Allow it?");
   await (eng as any).ttsChain;
-  expect(spoken.join(" ")).toBe("Claude Code wants permission: Write notes.txt. Allow it?");
+  expect(tts.texts.at(-1)).toMatch(/^Claude Code wants permission: Write notes.*Allow it\?$/);
+  expect(spoken).toEqual([]);
 });
 
 // After the opening, reply text waits while the voice has audio well ahead, so
@@ -173,7 +174,8 @@ it("joins a short last line to a chunk still waiting to be synthesized, never to
   await (said as any).ttsChain;
   expect(tts.texts).toEqual([opening, "The agent stopped responding.", "Anything else?"]);
   const asked = replyWith(() => 30, 0.01);
-  asked.ask(`${opening} Shall I go on?`);             // the opening has not begun synthesizing, and is never held up
+  asked.feedAgentDelta(`${opening} `);
+  asked.ask("Shall I go on?");                        // the opening has not begun synthesizing, and is never held up
   await (asked as any).ttsChain;
   expect(tts.texts).toEqual([opening, "Shall I go on?"]);
   eng.stop(); said.stop(); asked.stop();

@@ -15,7 +15,7 @@ import { SILENCE } from "./trim";
 // of its own, with the punctuation after it.
 const CAPTION_WORD = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}][^\s\p{L}\p{N}]*|(?:(?![\p{scx=Han}\p{scx=Hira}\p{scx=Kana}])\S)+/gu;
 const LETTERS = /[\p{L}\p{N}]/gu;
-const PAUSE_MARK = /[,.;:!?…、，。！？；：।]["'”’」』)\]]*$/u;
+const PAUSE_MARK = /[,.;:!?…、，。！？；：।،؛؟]["'”’」』)\]]*$/u;
 
 /** [start, end) of each caption word of `text`. O(n). */
 export function captionWords(text: string): [number, number][] {

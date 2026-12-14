@@ -88,18 +88,30 @@ export function switchNotice(lang: LanguageCode, changes: readonly EngineChange[
   ];
 }
 
-/** The selected native engines the agent lists as not downloaded, each with
- *  the name of what a call uses instead (null: nothing speaks the language).
+/** The selected native engines the agent lists as not downloaded and able to
+ *  run here (one that cannot is not worth a download), each with the name of
+ *  what a call uses instead (null: nothing speaks the language).
  *  None while the agent's catalog is unknown. O(variants). */
 export function missingEngines(c: PipelineConfig, catalog?: NativeCatalog): { stage: Stage; id: string; standIn: string | null }[] {
-  const listed = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.installed] as const)));
+  const listed = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.runnable !== false && !v.installed] as const)));
   return (["stt", "tts"] as const).flatMap((stage) => {
     const id = c[stage].variant;
-    if (!isNativeVariant(id) || listed.get(id) !== false) return [];
+    if (!isNativeVariant(id) || !listed.get(id)) return [];
     const standIn = stage === "stt" ? "whisper" : browserTtsFallback(c.language);
     return [{ stage, id, standIn: standIn && (variantInfo(standIn)?.family.name ?? standIn) }];
   });
 }
+
+/** `missingEngines` with each one's name and download size: what Start's offer lists. O(variants). */
+export function missingEngineRows(c: PipelineConfig, catalog?: readonly { variants: readonly { id: string; name: string; installed: boolean; runnable?: boolean; sizeBytes: number }[] }[]): { name: string; bytes: number }[] {
+  const sizes = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.sizeBytes] as const)));
+  return missingEngines(c, catalog).map((m) => ({ name: engineName(m.id, catalog), bytes: sizes.get(m.id) ?? 0 }));
+}
+
+/** The size Start asks for: the hub weights plus the engines the agent downloads.
+ *  Null when the hub's listing could not be read. Pure. */
+export const offerBytes = (weights: number | null | undefined, engines: readonly { bytes: number }[]): number | null =>
+  weights == null ? null : engines.reduce((sum, e) => sum + e.bytes, weights);
 
 /** Why an engine is a poor pick on this computer, for a badge on its card, or
  *  undefined. A measured real-time factor (the agent's benchmark, 1 or more is

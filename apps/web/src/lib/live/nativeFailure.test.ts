@@ -22,5 +22,11 @@ test("failureIsLasting: timeouts, server errors and network blips are retried ne
 
 test("notDownloaded: only the agent's not-installed answer, never a real failure", () => {
   assert.equal(notDownloaded(http(409)), true);
+  assert.equal(notDownloaded(Object.assign(new Error("engine-not-installed"), { status: 409 })), true);
+  for (const code of ["engine-failed", "engine-not-runnable"]) {
+    const e = Object.assign(new Error(code), { status: 409 });
+    assert.equal(notDownloaded(e), false, code);
+    assert.equal(failureIsLasting(e), true, code); // still a lasting failure: the stand-in takes over once
+  }
   for (const e of [http(400), http(404), http(500), http(502), new TypeError("Failed to fetch"), null]) assert.equal(notDownloaded(e), false);
 });

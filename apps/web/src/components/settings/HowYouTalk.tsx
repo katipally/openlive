@@ -30,7 +30,7 @@ export function HowYouTalk() {
   const pttName = keyName(talk.pttKey, desktopPlatform);
   const modes: SegOption<TalkMode>[] = [
     { id: "handsFree", label: "Hands-free", title: "Just talk. A pause ends what you said." },
-    { id: "ptt", label: "Push to talk", title: isDesktop ? `Hold ${pttName} while you talk. Nothing is heard in between.` : "Hold the Hold to talk button while you talk. Nothing is heard in between." },
+    { id: "ptt", label: "Push to talk", title: isDesktop ? `Hold ${pttName} while you talk. Nothing is heard in between.` : "Hold the talk button while you talk. Nothing is heard in between." },
   ];
   const silence = talk.closeAfterSilenceMs;
   const known = silence === null || SILENCE.includes(silence);
@@ -40,7 +40,7 @@ export function HowYouTalk() {
     <div className="flex flex-col gap-3">
       <ListGroup>
         <ListRow label="How you talk"
-          detail={ptt ? (isDesktop ? `Hold ${pttName} while you talk` : "Hold the Hold to talk button while you talk") : "Just talk. A pause ends what you said."}
+          detail={ptt ? (isDesktop ? `Hold ${pttName} while you talk` : "Hold the talk button while you talk") : "Just talk. A pause ends what you said."}
           info="In Flow, Dictate and calls alike. Push to talk hears nothing until you hold the key, so a noisy room or someone beside you is never taken for you.">
           <Segmented label="How you talk" anchor="set-general-talk-mode" value={talk.mode ?? "handsFree"} options={modes} onChange={(mode) => save({ talk: { mode } })} />
         </ListRow>
@@ -79,7 +79,7 @@ function listenerNote(caps: ReturnType<typeof useFlowCapabilities>["caps"]): str
   if (!note) return "";
   const linux = caps?.hookError && desktopPlatform === "linux"
     ? ` On Linux the keys need the input group: run sudo usermod -aG input $USER, then sign out and back in, or bind a desktop shortcut to ${cliToggle("dictate", caps.launchPath)}.` : "";
-  return `${note}${linux} In a call, the Hold to talk button works without it.`;
+  return `${note}${linux} In a call, the talk button works without it.`;
 }
 
 /** Fn held to talk also runs whatever macOS does on a press of Fn, which no app

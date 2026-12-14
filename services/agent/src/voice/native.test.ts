@@ -129,6 +129,22 @@ describe("Supertonic on this computer", () => {
   });
 });
 
+describe("Phonon on this computer", () => {
+  it("runs on onnxruntime-node's chosen provider with the voice asked for, and a failing GPU retires to CPU", async () => {
+    await accel.refreshDevice(async () => ({ ...accel.currentDevice(), os: "darwin", ortRuntime: "test (cpu, webgpu)", ortProviders: ["cpu", "webgpu"] }));
+    const e = models.nativeEngine("phonon-31m-en")!;
+    accel.finishBench(e, [{ provider: "cpu", loadMs: 1, warmMs: 1, firstMs: 1, rtf: 0.2 }, { provider: "webgpu", loadMs: 1, warmMs: 1, firstMs: 1, rtf: 0.08 }]);
+    const job = native.speak(e, "Hello.", e.voices!.find((v) => v.id === "zoey")!, 1, () => {});
+    const req = w.posted.find((m) => m.op === "tts" && m.engine === e.id)!;
+    expect(req).toMatchObject({ type: "phonon", provider: "webgpu", voice: "zoey", config: { dir: models.engineDir(e.id), provider: "webgpu" } });
+    w.reply({ id: req.id, type: "error", message: "shader-f16 is not supported" });
+    await expect(job.started).rejects.toThrow("shader-f16");
+    await expect(job.done).rejects.toThrow("shader-f16");
+    native.speak(e, "Hello.", e.voices![0]!, 1, () => {});
+    expect(w.posted.filter((m) => m.op === "tts").at(-1)).toMatchObject({ provider: "cpu", config: { provider: "cpu" } });
+  });
+});
+
 describe("a benchmark process", () => {
   const req = { op: "bench", id: 1, engine: "kitten", type: "kitten", config: {}, provider: "coreml", text: "hi" } as const;
   /** A stand-in child entry: `body` runs on the benchmark request, after the child records its pid. */

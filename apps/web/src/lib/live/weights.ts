@@ -2,7 +2,8 @@
 // which of them are not in the browser cache yet, and what fetching those
 // costs, read from the hub's own file listing. Nothing here downloads a model:
 // it is what the user is shown before agreeing to.
-import { whisperCheckpoint, isNativeVariant, type PipelineConfig } from "./pipelineConfig";
+import type { LanguageCode } from "@openlive/shared";
+import { whisperCheckpoint, isNativeVariant, WHISPER_SIZE_IDS, type PipelineConfig, type WhisperSize } from "./pipelineConfig";
 
 export type ModelKey = "stt" | "tts" | "turn";
 export type Tier = "webgpu" | "wasm";
@@ -13,8 +14,29 @@ export const SUPERTONIC_REPO = "Supertone/supertonic-3";
 export const SMART_TURN = { repo: "pipecat-ai/smart-turn-v3", path: "smart-turn-v3.2-cpu.onnx" };
 const SUPERTONIC_PARTS = ["duration_predictor", "text_encoder", "vector_estimator", "vocoder"];
 
+/** The commit each hub repo is read at, so an upstream re-upload cannot change what
+ *  ships. Moving one is a deliberate bump, and its files download again. The
+ *  kokoro-js patch (patches/kokoro-js@1.2.1.patch) pins Kokoro to the same commit. */
+const REVISIONS: Record<string, string> = {
+  [KOKORO_REPO]: "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  [SUPERTONIC_REPO]: "3cadd1ee6394adea1bd021217a0e650ede09a323",
+  [SMART_TURN.repo]: "f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+  "onnx-community/whisper-tiny": "ff4177021cc41f7db950912b73ea4fdf7d01d8e7",
+  "onnx-community/whisper-tiny.en": "794207fec2761281fe63a23a94b7e9f53a4efbc1",
+  "onnx-community/whisper-base": "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
+  "onnx-community/whisper-base.en": "51eefc0af78b103839eda9e7e4f4186acc6517fe",
+  "onnx-community/whisper-small": "36050c46d777d46dc4b5f43f6d90574fc38f8732",
+  "onnx-community/whisper-small.en": "482fb8ba081b6e906f92efe103622316b2a0cc69",
+  "onnx-community/whisper-large-v3-turbo": "360ebcde2559d60bb474678be3c1de9ef347d01a",
+};
+export function revisionOf(repo: string): string {
+  const rev = REVISIONS[repo];
+  if (!rev) throw new Error(`No pinned revision for ${repo}`);
+  return rev;
+}
+
 /** Where transformers.js and our own loaders fetch, and cache, a hub file. */
-export const hubUrl = (repo: string, path: string) => `${HF}/${repo}/resolve/main/${path}`;
+export const hubUrl = (repo: string, path: string) => `${HF}/${repo}/resolve/${revisionOf(repo)}/${path}`;
 
 export interface WeightFile { key: ModelKey; repo: string; path: string }
 
@@ -83,7 +105,7 @@ function sizeOf(f: WeightFile): Promise<number> {
   const key = `${f.repo}/${dir}`;
   let listing = listings.get(key);
   if (!listing) {
-    listing = fetch(`${HF}/api/models/${f.repo}/tree/main${dir && `/${dir}`}`, { signal: AbortSignal.timeout(SIZE_TIMEOUT_MS) })
+    listing = fetch(`${HF}/api/models/${f.repo}/tree/${revisionOf(f.repo)}${dir && `/${dir}`}`, { signal: AbortSignal.timeout(SIZE_TIMEOUT_MS) })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ path: string; size: number; lfs?: { size: number } }[]>; })
       .then((xs) => new Map(xs.map((x) => [x.path, x.lfs?.size ?? x.size])));
     listing.catch(() => listings.delete(key));
@@ -99,12 +121,27 @@ function sizeOf(f: WeightFile): Promise<number> {
 /** What is left to download: `bytes` is null when the hub's listing could not be read. */
 export interface DownloadPlan { missing: WeightFile[]; bytes: number | null }
 
+/** The total size of `files`, whether cached or not; null when the hub's listing could not be read. */
+export async function totalBytes(files: WeightFile[]): Promise<number | null> {
+  try { return (await Promise.all(files.map(sizeOf))).reduce((a, b) => a + b, 0); }
+  catch { return null; }
+}
+
 /** The missing files of `files` and their total size. O(files), one listing request per repo folder. */
 export async function downloadPlan(files: WeightFile[]): Promise<DownloadPlan> {
   const missing = await missingWeights(files);
-  if (!missing.length) return { missing, bytes: 0 };
-  try { return { missing, bytes: (await Promise.all(missing.map(sizeOf))).reduce((a, b) => a + b, 0) }; }
-  catch { return { missing, bytes: null }; }
+  return { missing, bytes: missing.length ? await totalBytes(missing) : 0 };
+}
+
+/** What each browser engine downloads on `tier` in `lang`, by the same files and
+ *  sizes a plan uses, so a card and the consent that follows it never disagree. */
+export interface EngineBytes { whisper: Record<WhisperSize, number | null>; kokoro: number | null; supertonic: number | null }
+export async function engineBytes(lang: LanguageCode, tier: Tier): Promise<EngineBytes> {
+  const [kokoro, supertonic, ...sizes] = await Promise.all([
+    totalBytes(voiceWeights("kokoro", tier)), totalBytes(voiceWeights("supertonic", tier)),
+    ...WHISPER_SIZE_IDS.map((s) => totalBytes(whisperWeights(whisperCheckpoint(s, lang, tier), tier))),
+  ]);
+  return { whisper: Object.fromEntries(WHISPER_SIZE_IDS.map((s, i) => [s, sizes[i]])) as EngineBytes["whisper"], kokoro, supertonic };
 }
 
 const MODEL_WORDS: Record<ModelKey, string> = { stt: "speech recognition", tts: "voice", turn: "turn-taking" };
@@ -122,8 +159,14 @@ export function voiceModels(settled: boolean, cached: boolean, plan: DownloadPla
 
 /** "about 210 MB", "about 1.6 GB"; null for an unknown size. Decimal units, as the engine lists use. */
 export function aboutSize(bytes: number | null): string | null {
+  const s = sizeLabel(bytes);
+  return s && `about ${s}`;
+}
+
+/** "212 MB", "1.6 GB"; null for an unknown size. */
+export function sizeLabel(bytes: number | null): string | null {
   if (bytes === null) return null;
-  return bytes >= 1e9 ? `about ${(bytes / 1e9).toFixed(1)} GB` : `about ${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 /** "a", "a and b", "a, b and c". */

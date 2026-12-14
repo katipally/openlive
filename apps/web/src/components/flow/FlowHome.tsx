@@ -315,7 +315,7 @@ function SessionRow({ session, delay, onOpen, selecting, picked, onToggle }: {
       <span className="shrink-0 text-caption tabular-nums text-faint" style={{ minWidth: `${clockWidth()}ch` }}>{clock(session.createdAt)}</span>
       {renaming
         ? <RenameInput initial={line} onDone={rename} className="flex-1 text-body" />
-        : <Tooltip label={line} truncated className="min-w-0 flex-1"><span className="truncate text-body">&ldquo;{line}&rdquo;</span></Tooltip>}
+        : <Tooltip label={line} truncated className="min-w-0 flex-1"><span dir="auto" className="truncate text-body">&ldquo;{line}&rdquo;</span></Tooltip>}
       {session.state === "crash" && (
         <Badge tone="danger" className="shrink-0">Ended unexpectedly</Badge>
       )}

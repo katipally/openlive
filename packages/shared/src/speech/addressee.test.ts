@@ -3,7 +3,7 @@ import { askedBack, featureVector, FEATURES, isSideTalk, OTHER_SHIFT, sideScore,
 import { HEAD } from "./addressee-head";
 
 it("hears a reply that ends on a question, in any script", () => {
-  for (const r of ["Do you want me to push it?", "¿Quieres que lo suba?", "要不要我推上去？", "Shall I? ", 'He asked, "ready?"']) expect(askedBack(r)).toBe(true);
+  for (const r of ["Do you want me to push it?", "¿Quieres que lo suba?", "要不要我推上去？", "Shall I? ", "هل أرفعه؟", 'He asked, "ready?"']) expect(askedBack(r)).toBe(true);
   for (const r of ["", "Done.", "Is it? No. It is done."]) expect(askedBack(r)).toBe(false);
 });
 

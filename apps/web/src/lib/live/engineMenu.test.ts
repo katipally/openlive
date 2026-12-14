@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { engineName, languageLabel, languagesNote, licenseTag, missingEngines, slowHere, switchNotice, variantGroups, voiceMenu } from "./engineMenu";
+import { engineName, languageLabel, languagesNote, licenseTag, missingEngineRows, missingEngines, offerBytes, slowHere, switchNotice, variantGroups, voiceMenu } from "./engineMenu";
 import { TTS_FAMILIES, pickCompatible, chooseVariant, DEFAULT_PIPELINE_CONFIG } from "./pipelineConfig";
 
 describe("language names", () => {
@@ -8,11 +8,12 @@ describe("language names", () => {
     expect(languageLabel("es")).toBe("Español (Spanish)");
     expect(languageLabel("ja")).toBe("日本語 (Japanese)");
     expect(languageLabel("zh")).toBe("中文 (Chinese, Mandarin)");
+    expect(languageLabel("ar")).toBe("العربية (Arabic)");
   });
   test("a greyed engine names the curated languages it speaks, in the picker's order", () => {
     expect(languagesNote(["en"])).toBe("English only");
     expect(languagesNote(["en", "es", "de", "fr"])).toBe("English, Spanish, French, German");
-    expect(languagesNote(["nl", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"])).toBe("All 12 languages");
+    expect(languagesNote(["nl", "en", "es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"])).toBe("All 13 languages");
   });
 });
 
@@ -75,7 +76,7 @@ describe("switch notice", () => {
     const lines = switchNotice("es", changes, unsupported, (id) => engineName(id, [...catalog, { variants: [{ id: "moonshine-base-en-int8", name: "Moonshine Base" }] }]));
     expect(lines).toEqual([
       { text: "Speech-to-text switched from Moonshine Base to Whisper for Spanish.", download: undefined },
-      { text: "Text-to-speech switched from Kokoro to Supertonic for Spanish.", download: undefined },
+      { text: "Text-to-speech switched from Phonon to Supertonic for Spanish.", download: undefined },
     ]);
   });
   test("a download and an uncovered stage each get their line", () => {
@@ -106,6 +107,25 @@ test("missingEngines: a selected native engine the agent has not downloaded, wit
     { stage: "tts", id: "matcha-en-ljspeech", standIn: null },
   ]);
   expect(missingEngines(DEFAULT_PIPELINE_CONFIG, catalog(false))).toEqual([]); // browser engines download in the browser
+});
+
+test("missingEngines: an engine that cannot run here is not offered, Phonon included", () => {
+  const phonon = (runnable?: boolean) => [{ variants: [{ id: "phonon-31m-en", installed: false, runnable }] }];
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(true))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(undefined))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
+  expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(false))).toEqual([]);
+});
+
+test("Start's offer and the home chip total the same size: the hub weights plus each missing engine", () => {
+  const catalog = (installed: boolean) => [{ variants: [{ id: "phonon-31m-en", name: "Phonon", installed, sizeBytes: 108e6 }] }];
+  const rows = missingEngineRows(DEFAULT_PIPELINE_CONFIG, catalog(false));
+  expect(rows).toEqual([{ name: "Phonon", bytes: 108e6 }]);
+  expect(offerBytes(299e6, rows)).toBe(407e6);
+  expect(missingEngineRows(DEFAULT_PIPELINE_CONFIG, catalog(true))).toEqual([]); // installed adds nothing
+  expect(offerBytes(299e6, [])).toBe(299e6);
+  expect(offerBytes(0, rows)).toBe(108e6);   // browser weights cached, the engine still downloads
+  expect(offerBytes(null, rows)).toBeNull(); // the hub's listing could not be read
+  expect(offerBytes(undefined, rows)).toBeNull();
 });
 
 describe("slowHere", () => {

@@ -232,7 +232,7 @@ export function countWords(s: string): number {
 /** The full stop of a script whose own is not ".". */
 const STOP: Record<string, string> = { zh: "。", ja: "。", hi: "।" };
 /** A sentence end in any curated language, so one is never doubled. */
-const ANY_END = /[.!?…。！？।॥]$/u;
+const ANY_END = /[.!?…。！？।॥؟]$/u;
 
 /** Outside English: the first letter a capital where the script has them, and a
  *  closing full stop where the engine left none, on the same terms as English. */

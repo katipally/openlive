@@ -389,6 +389,9 @@ const OTHER_GOLDEN: [lang: string, text: string, said: string][] = [
   ["uk", "2x", "два рази"],
   ["uk", "5x", "п'ять разів"],
   ["uk", "8 800 555 35 35", "вісім, вісім нуль нуль, п'ять п'ять п'ять, три п'ять, три п'ять"],
+  ["ar", "لدي 5 كتب", "لدي خمسة كتب"],
+  ["ar", "لدي ٥ كتب", "لدي خمسة كتب"],
+  ["ar", "user@site.com", "user آت site نقطة com"],
 ];
 
 test("English golden set", () => {
@@ -399,7 +402,7 @@ test("English golden set", () => {
 test("golden sets for the other session languages", () => {
   for (const [lang, text, said] of OTHER_GOLDEN) expect(normalizeSpeech(text, lang), `${lang}: ${text}`).toBe(said);
   // Every language the app runs in has cases.
-  expect(new Set(OTHER_GOLDEN.map(([l]) => l))).toEqual(new Set(["es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru"]));
+  expect(new Set(OTHER_GOLDEN.map(([l]) => l))).toEqual(new Set(["es", "fr", "de", "it", "pt", "hi", "zh", "ja", "ko", "uk", "ru", "ar"]));
 });
 
 test("no digit reaches a voice, and a second pass changes nothing", () => {

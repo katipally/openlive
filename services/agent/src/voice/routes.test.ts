@@ -330,6 +330,24 @@ describe("POST /tts (native)", () => {
     } finally { ort.loads = true; }
   });
 
+  it("answers a load that failed on the CPU as lasting, so the client's stand-in takes over once", async () => {
+    install("kitten");
+    speak.mockImplementationOnce(() => ({ started: Promise.reject(new Error("could not load")), done: Promise.reject(new Error("could not load")), cancel: vi.fn() }));
+    const res = await tts({ engine: "kitten", text: "Hi." });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "engine-failed", message: "could not load" });
+  });
+
+  it("speaks MOSS-TTS-Nano only in the languages it has a voice for, with a voice of that language", async () => {
+    install("moss-tts-nano");
+    expect(await (await tts({ engine: "moss-tts-nano", text: "こんにちは。", lang: "ja" })).json()).toMatchObject({ error: "language-not-supported" });
+    expect((await tts({ engine: "moss-tts-nano", text: "Привет.", lang: "ar" })).status).toBe(400);
+    await (await tts({ engine: "moss-tts-nano", text: "你好。", voice: "Ava", lang: "zh" })).arrayBuffer();
+    const voice = speak.mock.calls.at(-1)![2] as { id: string; lang: string };
+    expect(voice.lang).toBe("zh"); // Ava speaks English: the first Chinese voice stands in
+    expect(voice.id).toBe("Junhao");
+  });
+
   it("leaves the cloned-voice path on the same route unchanged", async () => {
     const res = await tts({ text: "hi", profileId: "x" });
     expect(res.status).toBe(409);
@@ -355,5 +373,35 @@ describe("PUT /debug/tts-capture", () => {
     expect((await put("run-1/reply-001/other.txt", "x")).status).toBe(400);
     expect((await put("run.1/..%2Fescape/p0000.f32", "x")).status).toBe(400);
     expect((await put("%2E%2E/reply-001/p0000.f32", "x")).status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("POST /profiles (voice cloning)", () => {
+  const RATE = 24_000;
+  const tone = (s: number) => Float32Array.from({ length: s * RATE }, (_, i) => 0.2 * Math.sin(i / 7) * (1 + Math.sin(i / 900)) / 2);
+  const post = async (samples: Float32Array, transcript: string) => {
+    const { encodeWav } = await import("./reference.js");
+    return app.request("/profiles", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Me", transcript, consent: true, wavBase64: encodeWav(samples, RATE).toString("base64") }),
+    });
+  };
+
+  it("saves only the speech of a clip with silence around it", async () => {
+    const res = await post(Float32Array.from([...new Float32Array(3 * RATE), ...tone(4), ...new Float32Array(3 * RATE)]), "What files are in this project?");
+    expect(res.status).toBe(200);
+    const profile = await res.json() as { seconds: number; wavFile: string };
+    expect(profile.seconds).toBeGreaterThan(4);
+    expect(profile.seconds).toBeLessThan(4.5);
+  });
+
+  it("refuses a clip that is nearly all silence, with a message to show", async () => {
+    const res = await post(Float32Array.from([...new Float32Array(4 * RATE), ...tone(1), ...new Float32Array(4 * RATE)]), "What files are in this project?");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Record a few seconds of clear speech." });
+  });
+
+  it("refuses a transcript that does not fit the recording", async () => {
+    expect((await post(tone(10), "Hi.")).status).toBe(400);
   });
 });

@@ -12,19 +12,22 @@ import { cn } from "@/lib/cn";
  * Nothing downloads before the yes. The call, a voice preview and a clip to
  * transcribe all ask with it.
  */
-export function DownloadOffer({ title, meanwhile, files, state, yes, onYes, onNo, className }: {
+export function DownloadOffer({ title, meanwhile, files, engine, state, yes, onYes, onNo, className }: {
   title: string; meanwhile?: string; files: WeightFile[]; state: "ask" | "downloading" | "failed";
+  /** A native engine the agent downloads: named and sized by the agent, so `files` is not read. */
+  engine?: { name: string; bytes: number };
   yes: string; onYes: () => void; onNo: () => void; className?: string;
 }) {
   const [bytes, setBytes] = useState<number | null>(null);
   useEffect(() => {
+    if (engine) return;
     let live = true;
     void downloadPlan(files).then((p) => { if (live) setBytes(p.bytes); });
     return () => { live = false; };
-  }, [files]);
-  const size = aboutSize(bytes);
+  }, [files, engine]);
+  const size = aboutSize(engine ? engine.bytes : bytes);
   // Named in full: a preview with nothing loaded yet also needs speech recognition and turn-taking.
-  const what = listed(planModels({ missing: files, bytes }));
+  const what = engine ? engine.name : listed(planModels({ missing: files, bytes }));
   const failed = state === "failed";
 
   return (

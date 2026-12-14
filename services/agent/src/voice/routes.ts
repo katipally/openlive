@@ -3,16 +3,17 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { extract } from "tar";
 import unbzip2 from "unbzip2-stream";
 import { PATHS, listVoiceProfiles, createVoiceProfile, deleteVoiceProfile, renameVoiceProfile } from "@openlive/db";
 import { modelInstalled, modelDiskBytes, synthesize, unloadEngine, VOICE_MODEL_DIR, VOICE_PROFILE_DIR } from "./engine.js";
 import { NATIVE_ENGINES, NATIVE_FAMILIES, nativeEngine, onOrt, engineInstalled, engineDiskBytes, engineDir, downloadEngine, langCode, speakable, type EngineVoice, type NativeEngine } from "./native-models.js";
+import { encodeWav, prepareReference, ClipError, wavSamples } from "./reference.js";
 import { pcmBytes, pcmFromBytes, SAMPLE_RATE } from "./pcm.js";
 import { benchState, rebench, speak, transcribe, unloadNative } from "./native.js";
-import { accelStatus, currentDevice, providersFor, setOverride, type Override } from "./accel.js";
+import { accelFor, accelStatus, currentDevice, providersFor, setOverride, type Override } from "./accel.js";
 import { ortProbe, threadsFor, tier } from "./device.js";
 import { enroll, forgetVoiceprint, SPEAKER_MODEL, verify, voiceprintStatus } from "./voiceprint.js";
 import { ADDRESSEE_MODEL, addresseeStatus, deleteLog, judge, labelJudgment } from "./addressee.js";
@@ -95,19 +96,20 @@ voiceRoutes.delete("/model", (c) => {
 });
 
 // ── profiles ─────────────────────────────────────────────────────────────────
-/** Rough duration from a 16-bit mono WAV header (all our profile wavs). */
-function wavSeconds(wav: Buffer): number | undefined {
+/** The clip cut to its speech and saved as a profile; 400 when it holds too little speech or does not fit its transcript. */
+async function saveProfile(c: Context, name: string, transcript: string, wav: Buffer) {
   try {
-    const rate = wav.readUInt32LE(24);
-    return rate > 0 ? Math.round(((wav.length - 44) / 2 / rate) * 10) / 10 : undefined;
-  } catch { return undefined; }
-}
-
-async function saveProfile(name: string, transcript: string, wav: Buffer) {
-  mkdirSync(VOICE_PROFILE_DIR, { recursive: true });
-  const wavFile = `${randomUUID()}.wav`;
-  writeFileSync(join(VOICE_PROFILE_DIR, wavFile), wav, { mode: 0o600 });
-  return createVoiceProfile({ name, transcript, wavFile, seconds: wavSeconds(wav) });
+    const clip = wavSamples(wav);
+    if (!clip) throw new ClipError("Unsupported recording. Record again, or upload a WAV, MP3, or M4A file.");
+    const speech = prepareReference(clip.samples, clip.sampleRate, transcript);
+    mkdirSync(VOICE_PROFILE_DIR, { recursive: true });
+    const wavFile = `${randomUUID()}.wav`;
+    writeFileSync(join(VOICE_PROFILE_DIR, wavFile), encodeWav(speech, clip.sampleRate), { mode: 0o600 });
+    return c.json(await createVoiceProfile({ name, transcript, wavFile, seconds: Math.round((speech.length / clip.sampleRate) * 10) / 10 }));
+  } catch (e) {
+    if (e instanceof ClipError) return c.json({ error: e.message }, 400);
+    throw e;
+  }
 }
 
 voiceRoutes.get("/profiles", (c) => c.json(listVoiceProfiles()));
@@ -120,7 +122,7 @@ voiceRoutes.post("/profiles", async (c) => {
   if (!name || !transcript || !body.wavBase64) return c.json({ error: "name, transcript, and recording are required" }, 400);
   const wav = Buffer.from(body.wavBase64, "base64");
   if (wav.length < 32_000 || wav.length > 30_000_000) return c.json({ error: "recording must be roughly 5–30 seconds of audio" }, 400);
-  return c.json(await saveProfile(name, transcript, wav));
+  return saveProfile(c, name, transcript, wav);
 });
 
 // Import a previously exported profile (same JSON the export produces). Consent
@@ -132,7 +134,7 @@ voiceRoutes.post("/profiles/import", async (c) => {
   }
   const wav = Buffer.from(body.wavBase64, "base64");
   if (wav.length < 32_000 || wav.length > 30_000_000) return c.json({ error: "the profile's recording looks invalid" }, 400);
-  return c.json(await saveProfile(body.name.trim().slice(0, 60), body.transcript.trim().slice(0, 500), wav));
+  return saveProfile(c, body.name.trim().slice(0, 60), body.transcript.trim().slice(0, 500), wav);
 });
 
 voiceRoutes.patch("/profiles/:id", async (c) => {
@@ -183,6 +185,7 @@ voiceRoutes.post("/tts", async (c) => {
       headers: { "Content-Type": "application/octet-stream", "x-sample-rate": String(audio.sampleRate) },
     });
   } catch (e) {
+    if (e instanceof ClipError) return c.json({ error: e.message }, 422);
     log.error("voice", "tts:", e);
     return c.json({ error: String((e as Error)?.message ?? e) }, 500);
   }
@@ -209,7 +212,7 @@ const STT_MAX_BYTES = 60 * SAMPLE_RATE * 4; // 60 s of mono Float32
 const TTS_MAX_CHARS = 5_000;
 const engineDownloads = new Map<string, AbortController>();
 const notInstalled = (name: string) => ({ error: "engine-not-installed", message: `${name} is not downloaded yet` });
-/** onnxruntime-node ships no binary for some platforms (Intel Macs as of 1.30.0). */
+/** onnxruntime-node ships no binary for some platforms (Intel Macs as of 1.31.1). */
 const runnable = (e: NativeEngine) => !onOrt(e) || !!ortProbe();
 /** An engine asked for a language it does not speak refuses rather than
  *  transcribing or reading it wrong. */
@@ -400,6 +403,7 @@ async function nativeTts(body: { engine?: string; text?: string; voice?: string;
 
   let out!: ReadableStreamDefaultController<Uint8Array>;
   const audio = new ReadableStream<Uint8Array>({ start: (ctrl) => { out = ctrl; }, cancel: () => job.cancel() });
+  const ranOn = accelFor(e).provider;
   const job = speak(e, text, voice, speed, (s) => { try { out.enqueue(pcmBytes(s)); } catch { /* client gone */ } }, lang ?? undefined);
   if (signal.aborted) job.cancel();
   else signal.addEventListener("abort", job.cancel, { once: true });
@@ -411,6 +415,8 @@ async function nativeTts(body: { engine?: string; text?: string; voice?: string;
     const sampleRate = await job.started;
     return new Response(audio, { headers: { "Content-Type": "application/octet-stream", "x-sample-rate": String(sampleRate) } });
   } catch (err) {
-    return Response.json({ error: String((err as Error)?.message ?? err) }, { status: 500 });
+    const message = String((err as Error)?.message ?? err);
+    // A load that failed on the CPU fails again; one that failed on an accelerator retired it, so a retry runs on the CPU.
+    return ranOn === "cpu" ? Response.json({ error: "engine-failed", message }, { status: 409 }) : Response.json({ error: message }, { status: 500 });
   }
 }

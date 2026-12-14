@@ -59,7 +59,7 @@ export function ModeStart({ mode, on = false }: { mode: AppMode; on?: boolean })
   if (mode === "chat") {
     if (!ptt) return <>Press New, then just talk.</>;
     // Only a key that would be heard is named; without one, the call's own button is the way.
-    return isDesktop && keysListen(caps) ? <>Press New, then hold {cap(keys.ptt)} to talk.</> : <>Press New, then hold the Hold to talk button while you talk.</>;
+    return isDesktop && keysListen(caps) ? <>Press New, then hold {cap(keys.ptt)} to talk.</> : <>Press New, then hold the talk button while you talk.</>;
   }
   if (mode === "flow") {
     return <>{on ? "Double-tap" : "Turn it on, double-tap"} {cap(keys.flow)} in any app, then {ptt ? <>hold {cap(keys.ptt)} to talk</> : "just talk"}. Double-tap again to close.{quiet}</>;

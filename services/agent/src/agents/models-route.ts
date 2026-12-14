@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { AGENT_REGISTRY, isAgentId } from "@openlive/shared";
-import { getSetting } from "@openlive/db";
+import { agentHistoryOn, getSetting } from "@openlive/db";
 import { widenedPath, wslHostFor } from "@openlive/shared/node";
 import { AcpAgent } from "./acp-agent.js";
 import { flowAgentCwd, PERMISSION_CANCELLED, type AgentId } from "./index.js";
@@ -80,7 +80,8 @@ agentRoutes.get("/models", async (c) => {
 
 // The agent's own sessions over ACP session/list, for History. Same economics as
 // the models probe: initialize only (no session is made), cached, one probe per
-// agent at a time. An agent that is not on PATH is never spawned, since `npx -y`
+// agent at a time. Only while History shows other agents' sessions (agentHistory).
+// An agent that is not on PATH is never spawned, since `npx -y`
 // would download an adapter for a CLI the user doesn't have.
 const LIST_CACHE_MS = 60_000;
 const LIST_MAX = 60;
@@ -119,22 +120,28 @@ async function listProbe(id: AgentId): Promise<Listed> {
   }
 }
 
+// History polls this, so a failure that stays the same is logged once, not on every poll.
+const lastFailure = new Map<string, string>();
+
 agentRoutes.get("/sessions", async (c) => {
   const id = c.req.query("agent")?.trim() ?? "";
   if (!isAgentId(id)) return c.json({ error: "unknown agent" }, 400);
+  // Settings > Chat > other coding agents: off means no CLI is started to list sessions.
+  if (!agentHistoryOn()) return c.json({ supported: false, sessions: [] } satisfies Listed);
   const hit = listCache.get(id);
   if (hit && Date.now() - hit.at < LIST_CACHE_MS) return c.json(hit.listed);
   let run = listInflight.get(id);
   if (!run) {
     run = listProbe(id)
-      .then((listed) => { listCache.set(id, { at: Date.now(), listed }); return listed; })
+      .then((listed) => { listCache.set(id, { at: Date.now(), listed }); lastFailure.delete(id); return listed; })
       .finally(() => listInflight.delete(id));
     listInflight.set(id, run);
   }
   try {
     return c.json(await run);
   } catch (e) {
-    log.warn("agents", `sessions(${id}):`, e);
-    return c.json({ error: e instanceof Error ? e.message : "the agent did not start" }, 502);
+    const why = e instanceof Error ? e.message : "the agent did not start";
+    if (lastFailure.get(id) !== why) { lastFailure.set(id, why); log.warn("agents", `sessions(${id}): ${why}`); }
+    return c.json({ error: why }, 502);
   }
 });

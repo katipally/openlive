@@ -20,7 +20,7 @@ describe("ollamaBaseUrl", () => {
     const res = await put({ ollamaBaseUrl: " http://192.168.1.20:11434/v1/ " }, confirmed);
     expect(res.status).toBe(200);
     expect(getSetting("ollamaBaseUrl")).toBe("http://192.168.1.20:11434");
-    expect(((await GET().json()) as Record<string, string>).ollamaBaseUrl).toBe("http://192.168.1.20:11434");
+    expect(((await (await GET()).json()) as Record<string, string>).ollamaBaseUrl).toBe("http://192.168.1.20:11434");
   });
 
   it("refuses an address that is not http(s), and keeps the one it had", async () => {
@@ -111,5 +111,20 @@ describe("wslDistro", () => {
       expect((await put({ wslDistro })).status).toBe(400);
     }
     expect(getSetting("wslDistro")).toBe("Ubuntu");
+  });
+});
+
+describe("agentHistory", () => {
+  const read = async () => (await (await GET()).json()) as Record<string, string>;
+
+  it("is settled by the first call, so a fresh home written to by the tests above is a new install: off, no notice", async () => {
+    const got = await read();
+    expect(got.agentHistory).toBe("off");
+    expect(got.agentHistoryNotice).toBeUndefined();
+  });
+
+  it("saves the answer to the notice and the switch", async () => {
+    expect((await put({ agentHistory: "off", agentHistoryNotice: "done" })).status).toBe(200);
+    expect(await read()).toMatchObject({ agentHistory: "off", agentHistoryNotice: "done" });
   });
 });

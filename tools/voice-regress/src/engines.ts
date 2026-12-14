@@ -13,6 +13,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { KEEP_S, trimSilence } from "../../../packages/shared/src/speech/trim";
+import { pinKokoroStyle } from "../../../apps/web/src/lib/live/kokoroStyle";
 import { familyInfo } from "../../../apps/web/src/lib/live/pipelineConfig";
 import type { Accel } from "../../../services/agent/src/voice/accel";
 import type { WorkerEvent, WorkerRequest } from "../../../services/agent/src/voice/native-worker";
@@ -152,6 +153,7 @@ const kokoroJs: Engine = {
     env.allowRemoteModels = false;
     const { KokoroTTS } = webRequire("kokoro-js");
     const tts = await KokoroTTS.from_pretrained(KOKORO_REPO, { dtype: "q8", device: "cpu" });
+    pinKokoroStyle(tts);
     const voice = familyInfo("tts", "kokoro")!.defaultVoice!;
     let sampleRate = 24000;
     return {
@@ -192,7 +194,7 @@ const supertonic: Engine = {
     const sums = SUPERTONIC_SUMS;
     await fetchPinned(`${SUPERTONIC_REPO}/${SUPERTONIC_REV}`, dir, sums);
     await verify(dir, sums);
-    const file = (url: string) => join(dir, url.split("/resolve/main/")[1] ?? "");
+    const file = (url: string) => join(dir, url.split(`/resolve/${SUPERTONIC_REV}/`)[1] ?? "");
     (globalThis as { caches?: unknown }).caches = {
       open: async () => ({ match: async (url: string) => (existsSync(file(url)) ? new Response(readFileSync(file(url))) : undefined), put: async () => {} }),
     };
@@ -204,6 +206,23 @@ const supertonic: Engine = {
       close: async () => {},
     };
   },
+};
+
+// Phonon 31M's flow models (CPU and accelerator builds), decoder, tokenizer and the
+// default voice, at the revision the agent's catalog downloads. The .onnx and
+// voice sums are the hub's published sha256 for those LFS files, the tokenizer
+// ones were hashed from the files at that revision; none is recomputed from a
+// downloaded copy yet, so the first run that downloads them is the check.
+const PHONON_SUMS: Record<string, string> = {
+  "onnx/model_int8.onnx": "58b6cdf0b79a10ad426d960258ef8017083f2eaa0a430985bdf0297070566d66",
+  "onnx/model_int8.onnx_data": "35582f56a6e78e49e03bd21f5adc5581a0ea9b111caf5f691ae3e5d3618cf91b",
+  "onnx/model_q4f16.onnx": "b101fccdfd131f629f3796aaa52a07ad3d5b1edcf3973cf03b2738a32947ea43",
+  "onnx/model_q4f16.onnx_data": "4e1069010c9344554811070056682eb11c190b53cb62119eb9b58e12e3312f82",
+  "onnx/mimi_decoder.onnx": "3a33403772d285ac77279b61902e836c1ef031568548f83831f04da889a457f8",
+  "onnx/mimi_decoder.onnx_data": "35c735bfde62100182ee84747135515612c960f9b54e74233d44a9b509e4128e",
+  "tokenizer.json": "bb2fb782d5a88704e224b6cb23663b44e60a29dc7c15fde71a2991a3efd0bdf0",
+  "tokenizer_config.json": "59536927c187437a8dbf19413c7c11212f594f35d194dee3758d8583074d7045",
+  "voices/4SZHfMpw-p46Ywgs.bin": "331b969dbe31746edfdff9937fa8c27029d21c1fb3f41a6aa3dee6def0d17ce2", // familyInfo("tts", "phonon").defaultVoice
 };
 
 export const ENGINES: Engine[] = [
@@ -269,4 +288,12 @@ export const ENGINES: Engine[] = [
   // The same Supertonic as the agent runs it on this computer (native-worker.ts,
   // onnxruntime-node): its metrics should match the browser's above.
   native("supertonic-agent", "supertonic-3", "supertonic", "OpenRAIL-M", "local", 1, SUPERTONIC_SUMS, SUPERTONIC_LIMITS),
+  // The app's English default (native-worker.ts, onnxruntime-node, CPU build). Its
+  // output moves between runs (sampled noise), so three renders are pooled and the
+  // drift allowance sits past the baseline's own spread (measured 2026-12-13, M4).
+  {
+    ...native("phonon", "phonon-31m-en", "phonon", "Apache-2.0", "local", 1.5, PHONON_SUMS, { f0JumpSt: 2.6, pauseMs: 200, roughJoins: 1, startPitchSt: 1.8 }),
+    renders: 3,
+    drift: { roughJoins: 0.3, startPitchSt: 0.4 },
+  },
 ];

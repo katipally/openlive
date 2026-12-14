@@ -19,7 +19,7 @@ agent over ACP, or a chat-model provider. No audio ever crosses the wire.
 │  (Silero)(Whisper)(Smart-Turn)  ├─ text ───▶ │   ├─ AcpAgent ── stdio ──▶ your coding agent
 │                                 │  +frames   │   │  (supervised)   (Claude Code / Codex / …)
 │  speaker ← TTS ← sentences ─────┘◀─ reply ───┘   └─ or: provider turn loop   │
-│           (Kokoro)                 (SSE text)         (BYO model key)        │
+│           (Phonon)                 (SSE text)         (BYO model key)        │
 │    ▲ camera / screen frames ────────┘                                        │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -83,10 +83,14 @@ over stdio ("LSP for agents"). Design points:
   replayed updates rebuild the transcript. Each failure falls through to the
   next, then to a fresh session, silently (the original stays on disk and in
   History).
-- **The agent's own sessions.** History scans each agent's session store on
-  disk and, for agents advertising `sessionCapabilities.list`, lays the agent's
-  own `session/list` over it (`GET /agents/sessions`: initialize only, cached a
-  minute, never spawned when the CLI is not on PATH).
+- **The agent's own sessions.** While the `agentHistory` setting is on (decided
+  once per install by `settleAgentHistory` in `@openlive/db`: off for a new
+  install, on for one that already held chats or settings), History scans the
+  session store on disk of each agent that is not hidden and, for agents
+  advertising `sessionCapabilities.list`, lays the agent's own `session/list` over
+  it (`GET /agents/sessions`: initialize only, cached a minute, never spawned when
+  the CLI is not on PATH, and an empty answer while the setting is off). Off, no
+  store is opened and no CLI is started.
 - **Slash commands.** `available_commands_update` rides `agent_meta` as
   `commands` for the composer's slash menu. A typed "/name args" that names an
   advertised command is sent alone as the prompt's first text block, per ACP;
@@ -164,9 +168,11 @@ over stdio ("LSP for agents"). Design points:
 History also surfaces each agent's **own** on-disk sessions
 (`apps/web/src/app/api/history/agentSessions.ts` — Claude JSONL, Codex rollouts,
 Cursor meta, OpenCode/Hermes read-only sqlite), deduped against OpenLive's chats,
-so everything you did in the CLI shows up too. Gemini CLI, GitHub Copilot, Kiro and
-Pi have no on-disk parser: Copilot and Pi are listed through their own `session/list`,
-and Gemini's and Kiro's sessions from outside OpenLive do not appear.
+so everything you did in the CLI shows up too, while Settings > Chat > Other coding
+agents is on (and never for an agent hidden in Settings > Agents). Gemini CLI,
+GitHub Copilot, Kiro and Pi have no on-disk parser: Copilot and Pi are listed
+through their own `session/list`, and Gemini's and Kiro's sessions from outside
+OpenLive do not appear.
 
 ## The voice loop (`apps/web/src/lib/live`)
 
@@ -189,7 +195,7 @@ One turn, end to end:
    the user's caption does not use them, since a word is only known once it is
    transcribed, already after it was said.
 5. The reply streams back as text; **TTS** (Kokoro or Supertonic in the renderer,
-   Supertonic on the agent, a native engine, or a cloned voice, see below) voices it sentence by sentence so speaking starts
+   Supertonic or Phonon on the agent, a native engine, or a cloned voice, see below) voices it sentence by sentence so speaking starts
    before the full answer exists. A chunk only ever ends at a sentence end (or
    at the 200-character cap): every engine voices the end of its text as the
    end of an utterance, so a cut at a comma would pause and restart the voice.
@@ -204,10 +210,10 @@ One turn, end to end:
    repeats a resampled buffer's last 128 frames as a buzz) and runs the whole
    stream through one 30 Hz highpass, which removes the DC offset Kokoro and
    Kitten output carries.
-   The worker trims each Kokoro or Supertonic render to its speech, keeping the
+   The worker trims each Kokoro, Supertonic or Phonon render to its speech, keeping the
    pause that engine makes between sentences inside one render, so chunks
    played back to back join like one render (`KEEP_S` in
-   `packages/shared/src/speech/trim.ts`, the agent's worker trims Supertonic the same way). Native
+   `packages/shared/src/speech/trim.ts`, the agent's worker trims Supertonic and Phonon the same way). Native
    Piper and Matcha sentences end with next to no silence, or with a quiet hiss
    that plays as a long pause, depending on the voice; the agent's worker fits
    each one to 10 ms before its speech and 50 ms after (`SENTENCE_EDGE_S` in
@@ -272,8 +278,10 @@ and the worker stays warm for the tab's life.
 
 **Model licenses.** Settings → Speech engine shows each engine's on its card, and Piper's
 per voice in its Model menu. Silero VAD and Moonshine: MIT. Smart-Turn:
-BSD-2-Clause. Whisper, Kokoro (browser and CPU), Kitten TTS and Matcha: Apache 2.0
-(Matcha's LJSpeech data is public domain). Supertonic, the default voice:
+BSD-2-Clause. Whisper, Kokoro (browser and CPU), Kitten TTS, Matcha, Phonon (with
+its ONNX export and voices) and MOSS-TTS-Nano: Apache 2.0 (Matcha's LJSpeech data is public
+domain; MOSS-TTS-Nano's license is the LICENSE file of its repository, whose README still
+calls it unlicensed). Supertonic:
 [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE),
 which allows commercial use but forbids some uses. Parakeet and Canary: CC BY 4.0.
 Nemotron: NVIDIA Open Model License; Nemotron 3.5: OpenMDW-1.1. Pocket TTS: CC BY
@@ -285,7 +293,7 @@ Emilia (CC BY-NC 4.0).
 
 **Restricted licenses are opt-in.** A model is open when its license is MIT,
 Apache, BSD, CC BY or looser, or OpenMDW, with no restricting qualifier; the
-exceptions, by choice, are Supertonic's OpenRAIL-M (the default voice) and the
+exceptions, by choice, are Supertonic's OpenRAIL-M and the
 NVIDIA Open Model License (Nemotron English). A Piper voice is judged by its own
 data's license, not the voice it was fine-tuned from, so the CC0, CC BY and
 BSD-style ones are open (`PIPER_OPEN`). Every other model (Pocket TTS, cloned
@@ -318,6 +326,25 @@ pick here (`slowHere` in `engineMenu.ts`): a benchmarked real-time factor of 1
 or more, else a cloned voice on a low tier machine and Supertonic in a browser
 without WebGPU.
 
+**MOSS-TTS-Nano.** OpenMOSS's 100M voice cloning model, a native engine on
+onnxruntime-node (`type: "moss"` in `native-models.ts`, CPU only, agent only: its 770 MB
+of weights are too much for the browser). `packages/shared/src/speech/moss.ts` ports the
+reference runtime's loop: the text is cut into chunks of at most 75 tokens, each prefilled
+with the voice's reference codes, then one global `decode_step` and one in-graph
+sampled frame (16 codes, 12.5 Hz) per frame until the graph stops it or 375 frames, each
+frame going through the codec's streaming decode as it comes. The 48 kHz stereo comes out
+as 48 kHz mono, sent as `x-sample-rate` says; there is no speed control (`speed: false` on its
+`TTS_FAMILIES` entry), and, like Phonon, it is `agentOnly`: where the agent cannot run it, a
+browser voice stands in (`asRun` in `models.ts`). A voice is a
+reference clip, not a style: the model's own prompts ship as codes in its manifest, and a
+voice of ours is a `bundled` wav in `services/agent/voices/` (copied beside `agent.mjs` by
+`pack-agent.cjs`, read in place), encoded once by the codec's encoder (the first 20 s) and
+cached as `voices/<id>.codes.json` in the engine dir, since the app bundle is read-only. The
+engine's languages are the ones it has a voice for (`MOSS_VOICES`), so `pickCompatible`
+gives way in any other, and a clip added in a new language adds it. Its two Hugging
+Face repos are pinned in `native-models.ts` and fetched file by file through the
+consented download, the codec's under `codec/`.
+
 **Supertonic on this computer.** On the desktop the agent can run Supertonic
 itself, on onnxruntime-node, with the synthesis the browser runs
 (`packages/shared/src/speech/supertonic.ts`: the same text preprocessing, the
@@ -339,12 +366,42 @@ on Linux). Kokoro has no such copy: the sherpa-onnx Kokoro family already runs
 the same Kokoro-82M v1.0 weights and voices on the agent, benchmarked the same
 way, and kokoro-js cannot be given a thread count.
 
+**Phonon, the English default.** Gradium's 31M Phonon runs only on the agent, on
+onnxruntime-node (`packages/shared/src/speech/phonon.ts`), as the native engine
+`phonon-31m-en` in the `phonon` family, from the `onnx-community/phonon-31m-en-ONNX`
+revision `native-models.ts` pins (about 108 MB: both flow models, the decoder, the
+tokenizer and 12 voices). A flow model reads the voice's precomputed latents, then
+the text, and returns 8 latents (80 ms each) per call with an end-of-speech logit
+for each; a stateless Mimi decoder turns latents into 24 kHz audio. The agent
+decodes as the latents arrive, 1, then 2, 4 and 8 frames at a time, each decode
+given the 16 frames before it as context, so audio starts after the first flow
+call. Which flow model loads follows the execution provider `accel.ts` chose for
+it: int8 on the CPU, 4-bit weights with fp16 activations (`q4f16`) on any
+accelerator, whose key/value cache is fp16 too (`PHONON_VARIANTS`). The decoder is
+fp32 on both. The tokenizer is the repo's `tokenizer.json` through
+`@huggingface/tokenizers`, with the byte fallback for unknown characters that
+library does not apply to Unigram vocabularies added in `phononEncoder`; text over
+50 tokens is split at sentence, then clause ends. Speed is not adjustable (`speed: false`
+on its `TTS_FAMILIES` entry greys out the Speaking speed slider and replies are paced at 1).
+Where the agent cannot run it, or none answers, Kokoro's weights join the call lobby's one
+download offer (`asRun` in `models.ts`) and speak; where it is not yet downloaded, the offer
+carries Phonon's download and Start waits for it, so a first reply never meets the stand-in.
+It is the
+`DEFAULT_PIPELINE_CONFIG` voice and the English entry of `LANGUAGE_DEFAULTS`. A computer with none
+saved starts on it (or on Kokoro when the agent cannot run it), and a saved English session on Kokoro
+moves to it once (`movePhononDefault`, run at launch from `warmup.ts`): only the saved engine fields
+change, the voice it left is kept in the `voice.phonon` pref, and the call lobby shows a notice
+(`PhononMoved`) with "Switch back to Kokoro" (`backToKokoro`, which restores that variant and voice)
+and "OK". The pref marks the move decided, so it never runs again, and a Kokoro picked later stays.
+Other languages and engines are left as saved, and so is a computer whose agent says it cannot run
+Phonon; an agent that has not answered is asked again at the next launch.
+
 The **native engines** (`services/agent/src/voice/native*.ts`) are optional
 sherpa-onnx models that the agent service downloads into `<home>/data/models/<id>` from
 Settings → Speech engine. The catalog groups them in families of variants (size,
 precision, chunk latency, voice): Nemotron and Nemotron 3.5 (streaming),
 Parakeet, Moonshine and Canary for speech to text, Pocket TTS, Kitten TTS, Piper,
-Kokoro and Matcha for speech. Each variant lists the languages it speaks; a call
+Kokoro, Matcha and MOSS-TTS-Nano for speech. Each variant lists the languages it speaks; a call
 may name one (`lang`, ISO 639-1) and an engine that does not speak it refuses
 with `language-not-supported`. They run on the agent's CPU in worker threads,
 at most two loaded models per worker. Batch transcription and synthesis go through `/api/voice`, and speech
@@ -368,7 +425,7 @@ RAM, GPUs and driver, and the power source (sysctl, system_profiler and pmset on
 macOS; one CIM query on Windows; nvidia-smi, lspci, /proc and /sys on Linux),
 plus the execution providers compiled into each installed ONNX Runtime: sherpa-onnx's
 (CoreML in the sherpa-onnx 1.13.8 darwin builds; the win and linux builds are CPU
-only) and onnxruntime-node's (its `listSupportedBackends`, for Supertonic).
+only) and onnxruntime-node's (its `listSupportedBackends`, for Supertonic and Phonon).
 Any probe may fail; its field is left out and the choice stays on CPU. Each
 engine gets a thread share of that device's fast cores (`threadsFor`) and a
 performance tier (low, mid, high) for recommending engines. Every engine starts
@@ -616,10 +673,10 @@ device. The call's top bar shows the session's median voice-to-voice time, and
 its popover the median and p95 of each stage.
 
 A session runs in **one language** (`language` in `pipelineConfig.ts`: en, es, fr,
-de, it, pt, hi, zh, ja, ko, uk, ru) and every stage follows it: STT gets `lang` (Whisper
+de, it, pt, hi, zh, ja, ko, uk, ru, ar) and every stage follows it: STT gets `lang` (Whisper
 switches from its `.en` build to the multilingual build of the same size and
 pins the language), TTS gets it (Supertonic as its language tag), the chunker
-splits on Chinese, Japanese and Devanagari sentence marks, and the English
+splits on Chinese, Japanese, Devanagari and Arabic sentence marks, and the English
 turn-taking word list applies to English only. Each `user_text` / `flow_text`
 carries it, and the reply follows: one "Always reply in …" line in the built-in
 model's system prompt, or at the head of the turn for a coding agent over ACP.
@@ -1445,7 +1502,7 @@ models' cache and its flag (see ui.json below).
   |---|---|---|
   | `ui` | `lib/uiStore.ts` | `mode`, `capabilitiesTab`, `openChat` (the chat open in the main window), `settings` (the Settings tab open), `sessionsFilter`, `transcriptOpen`, `transcriptWidth` |
   | `disclosure` | `lib/disclosure.ts` | one boolean per remembered fold |
-  | `voice` | `lib/prefs.ts` (read by `pipelineConfig.ts`, `useFlowConfig.ts`) | `pipeline`, `pttEnabled` (the talk mode's one-time migration) |
+  | `voice` | `lib/prefs.ts` (read by `pipelineConfig.ts`, `useFlowConfig.ts`) | `pipeline`, `pttEnabled` (the talk mode's one-time migration), `phonon` (the move to Phonon: undecided, or decided with the voice it left) |
   | `sessions` | `lib/prefs.ts` (read by `useLiveSession.ts`) | `chat:<id>` `{ bind, cwd, resume }`, `agent:<id>` `{ meta, model, mode, opts }`, `recentFolders` |
   | `onboarding` | `lib/prefs.ts` | `welcomed`, `flowOnboarded`, `tours` |
 

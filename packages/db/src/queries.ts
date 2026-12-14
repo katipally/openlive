@@ -260,6 +260,25 @@ export function getAllSettings(): Record<string, string> {
   return readJson<Record<string, string>>(SETTINGS, {});
 }
 
+// ─── Other coding agents in History ────────────────────────────────────────
+/** Whether History may read other coding agents' session stores and ask their CLIs
+ *  to list sessions. Unset reads as off, so nothing is touched before settleAgentHistory ran. */
+export const agentHistoryOn = (): boolean => getSetting("agentHistory") === "on";
+
+/** Decides the switch once per install, under the settings lock so both processes agree.
+ *  An install that already holds chats or settings predates the switch: it keeps showing
+ *  other agents' sessions and is told once (agentHistoryNotice). A fresh one starts off. */
+export async function settleAgentHistory(): Promise<void> {
+  if (getSetting("agentHistory")) return;
+  try {
+    await updateJson<Record<string, string>>(SETTINGS, {}, (s) => {
+      if (s.agentHistory) return s;
+      const used = Object.keys(s).length > 0 || !!getDb().prepare("SELECT 1 FROM chats LIMIT 1").get();
+      return { ...s, agentHistory: used ? "on" : "off", ...(used && { agentHistoryNotice: "pending" }) };
+    });
+  } catch { /* a broken settings file or a busy lock: unset reads as off, and the next call tries again */ }
+}
+
 // ─── Memory (memory.json: the notes `remember` keeps, oldest first) ───────────
 export const getMemory = (): unknown => readJson<unknown>(PATHS.memory, []);
 

@@ -66,6 +66,7 @@ export function serverChanges(before: Rec, after: Rec): Change[] {
   }
   if (changed("narrateProgress")) out.push({ setting: "narrate_progress", value: onOff(after.narrateProgress !== "0") });
   if (changed("chatHistory")) out.push({ setting: "chat_history_keep", value: historyKeep(after.chatHistory) });
+  if (changed("agentHistory")) out.push({ setting: "agent_history", value: onOff(after.agentHistory === "on") });
   const provider = providerOf(after.liveProviderId);
   if (changed("liveProviderId") && provider) out.push({ setting: "api_provider", value: "none", subject: provider });
   // A model emptied because its provider just changed is a reset, not a choice.

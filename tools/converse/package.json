@@ -8,11 +8,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@huggingface/transformers": "^4.3.0",
+    "@huggingface/transformers": "^4.3.2",
     "@ricky0123/vad-web": "^0.0.31",
     "@types/node": "^22.20.4",
-    "onnxruntime-node": "1.30.0",
+    "onnxruntime-node": "1.31.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }
