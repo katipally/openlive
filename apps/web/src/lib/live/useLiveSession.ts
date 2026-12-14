@@ -20,6 +20,8 @@ import { useLiveStore, type TypedDraft } from "./liveStore";
 import { callFactProps, newCallFact, type CallEndedBy } from "./callFact";
 import { perf } from "./perf";
 import { speechFacts } from "./speechFacts";
+import { loadPipelineConfig } from "./pipelineConfig";
+import { chatBrain, reportVoiceStack } from "./voiceStackReport";
 import { featureUsed } from "../featureUse";
 import { reportSetting, savedDefaultModel } from "../settingChanges";
 import { useUi } from "../uiStore";
@@ -520,6 +522,7 @@ export function useLiveSession(chatId: string) {
     // Counts already made in the lobby (a camera left on) stay: they are part of this call.
     fact.current.startedAt = performance.now();
     fact.current.mark = perf.mark();
+    void reportVoiceStack("chat", loadPipelineConfig(), chatBrain);
     // NOTE: boundAgent/boundCwd/agentMeta are deliberately NOT touched here. The
     // store is already synced per-conversation (the chatId effect below), and
     // re-reading the saved picks at Start raced it: a pick saved under another chatId

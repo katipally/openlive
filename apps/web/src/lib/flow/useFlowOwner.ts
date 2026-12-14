@@ -5,7 +5,9 @@ import { toolSummary, type ErrorClass, type FlowCloseReason, type FlowContextWir
 import { LiveClient, type PermissionOption, type ToolBridgeOp } from "@/lib/live/liveClient";
 import { VoiceEngine, type EnginePhase } from "@/lib/live/voiceEngine";
 import { agreeToDownload, downloadAsk, loadModels, modelsCached, modelsMatchConfig, onDownloadAsk, voiceDownloadPlan, type DownloadAsk } from "@/lib/live/models";
-import { loadPipelineConfig, setSurfaceVoice } from "@/lib/live/pipelineConfig";
+import { configFor, loadPipelineConfig, setSurfaceVoice } from "@/lib/live/pipelineConfig";
+import type { StackBrain } from "@/lib/live/voiceStack";
+import { reportVoiceStack } from "@/lib/live/voiceStackReport";
 import { downloadPlan, planModels } from "@/lib/live/weights";
 import { classifyYesNo, optionForVerdict } from "@/lib/live/modalAnswer";
 import { agentToolLabel, toolActive } from "@/lib/live/toolMeta";
@@ -17,7 +19,7 @@ import { featureUsed } from "@/lib/featureUse";
 import { noteLastFailure } from "@/lib/reportProblem";
 import { telemetry } from "@/lib/telemetry";
 import { MIC_COPY } from "@/lib/live/micCopy";
-import { brainIdOf, languageOf } from "@/lib/telemetryIds";
+import { brainIdOf, languageOf, sttFamilyOf } from "@/lib/telemetryIds";
 import { perf } from "@/lib/live/perf";
 import { speechFacts } from "@/lib/live/speechFacts";
 import { CameraCapture } from "@/lib/live/cameraCapture";
@@ -127,7 +129,7 @@ export function useFlowOwner(): void {
     // What this open interval reports about itself, sent once as Flow closes.
     let fact = openFact("gesture", 0);
     // The provider or agent Flow thinks with, as /api/flow/config last said.
-    let brain: { kind?: "api" | "acp"; id?: string } = {};
+    let brain: StackBrain = {};
     const cards = cardWatch();
     const raise = (failure: FlowFailure | null, origin: FailureOrigin) => {
       const code = cards.appears(failure?.code ?? null);
@@ -176,7 +178,12 @@ export function useFlowOwner(): void {
 
     const summon = (by: OpenedBy = "gesture", mode?: "dictate") => {
       talk.stopSilence();
-      if (!summoned.current) { summoned.current = true; fact = openFact(by, perf.mark()); api.summon(mode); }
+      if (!summoned.current) {
+        summoned.current = true;
+        fact = openFact(by, perf.mark());
+        api.summon(mode);
+        if (!mode) void reportVoiceStack("flow", configFor(surfaceVoice(settings.current, "flow")), () => brain);
+      }
       publish();
     };
     const dismiss = (reason: FlowCloseReason = "other") => {
@@ -305,7 +312,7 @@ export function useFlowOwner(): void {
       try {
         const r = await fetch("/api/flow/config", { cache: "no-store" });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const body = (await r.json()) as { config: FlowSettings; brainReady: boolean; brainKind?: "api" | "acp"; brainId?: string; editReady: boolean };
+        const body = (await r.json()) as { config: FlowSettings; brainReady: boolean; brainKind?: "api" | "acp"; brainId?: string; brainModel?: string; editReady: boolean };
         settings.current = body.config;
         engine.current?.setSpeaker(body.config.voice.speakerId);
         // Dictate turned off closes a session still open: its key is no longer watched.
@@ -314,7 +321,7 @@ export function useFlowOwner(): void {
         publishTalk(talk.holding());
         brainReady.current = body.brainReady;
         editReady = body.editReady;
-        brain = { kind: body.brainKind, id: body.brainId };
+        brain = { kind: body.brainKind, id: body.brainId, model: body.brainModel };
         if (!armed.current) await arm();
       } catch (e) { log.error("flow", "config:", e); }
     };
@@ -709,6 +716,7 @@ export function useFlowOwner(): void {
         if (!modelsMatchConfig(false) && !engine.current && await offerModels()) return "";
         if (!modelsMatchConfig(false) && modelsCached(false) && !engine.current) void warm(false);
         await ensureEngine();
+        void reportVoiceStack("dictate", configFor(surfaceVoice(settings.current, "dictate")));
         engine.current?.setMuted(false);
         engine.current?.setGate(talkMode() === "ptt");
         return !!engine.current;
@@ -753,14 +761,16 @@ export function useFlowOwner(): void {
       keys: async (keys, times) => (await api.keys(keys, times)).ok,
       report: (r) => {
         const n = (v: number) => Math.min(999, v);
-        const lang = languageOf(loadPipelineConfig().language);
+        const cfg = configFor(surfaceVoice(settings.current, "dictate"));
+        const lang = languageOf(cfg.language);
+        const stt = sttFamilyOf(cfg.stt.family);
         telemetry.track("dictate_session", {
           duration_s: Math.min(86400, Math.round(r.ms / 1000)), ended_by: r.ended, dictations: n(r.dictations), words: wordsBucket(r.words),
           ...(r.copied && { copied: n(r.copied) }), ...(r.failed && { failed: n(r.failed) }), ...(r.polished && { polished: n(r.polished) }),
           ...(r.edits && { edits: n(r.edits) }), ...(r.commands && { commands: n(r.commands) }), ...(r.snippets && { snippets: n(r.snippets) }),
           ...(r.empty && { empty: n(r.empty) }), ...(r.cancelled && { cancelled: n(r.cancelled) }),
           ...(r.latency && { latency_ms_p50: r.latency.p50, latency_ms_p90: r.latency.p90 }),
-          talk_mode: talkMode() === "ptt" ? "ptt" : "hands_free", ...(lang && { lang }),
+          talk_mode: talkMode() === "ptt" ? "ptt" : "hands_free", ...(lang && { lang }), ...(stt && { stt_family: stt }),
         });
       },
       failure: (code) => telemetry.track("dictate_failure", { code }),

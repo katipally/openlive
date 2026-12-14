@@ -23,7 +23,7 @@ This page covers the anonymous usage data the OpenLive desktop app can send to t
 
 ## What is collected
 
-- **Feature use.** Which screens and features were used, as counts, and how a session went: how long, how many turns, whether a tool was used, how it ended. Once a day, which of Chat, Flow and Dictate you started using. When you add, switch on or off, remove or sign in to a memory note, skill, connector or tool group, only which kind and which of those you did, never its name, text or address.
+- **Feature use.** Which screens and features were used, as counts, and how a session went: how long, how many turns, whether a tool was used, how it ended. Once a day, which of Chat, Flow and Dictate you started using, and for each the speech engine family, voice activity model and turn-taking engine it runs on, your language, whether WebGPU is available, and where the native speech engine runs (CPU or which GPU backend), never a model, variant or voice. When you add, switch on or off, remove or sign in to a memory note, skill, connector or tool group, only which kind and which of those you did, never its name, text or address.
 - **Errors and speed.** The kind of failure (as a fixed label, never the message), crashes counted as crashes, and rounded timings such as how long a reply took to start.
 - **Setup and first use.** Which first-run steps were reached, which settings were changed to which fixed value, and whether a download or install worked.
 - **Your setup, in broad strokes.** The app version, your OS family and major version, your CPU type, and which provider or coding agent you picked as a fixed id, and the family of the model that answered (such as `sonnet` or `gpt`). Never the model id or version, never a key.
