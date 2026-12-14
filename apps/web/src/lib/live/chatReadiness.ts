@@ -12,7 +12,9 @@ import { desktopPlatform } from "@/lib/platform";
 import { modelsCached, modelsCachedSettled, voiceDownloadPlan } from "./models";
 import { loadPipelineConfig } from "./pipelineConfig";
 import { aboutSize, voiceModels } from "./weights";
+import { missingEngineRows, offerBytes } from "./engineMenu";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
+import { useNativeEngines } from "@/components/settings/PipelineSettings";
 import { useApiModeChoice } from "./useApiModeChoice";
 import { useLiveStore } from "./liveStore";
 
@@ -76,7 +78,9 @@ export function useChatReadiness(): ChatReadiness {
   const reading = defaultPending || choice.loading || (!!agent && agentsLoading) || models === "reading";
   const gap: ChatGap | null = first
     ?? (reading ? null : models === "missing" ? "models" : micRefused ? "mic" : null);
-  const size = aboutSize(plan?.bytes ?? null);
+  const { data: nativeEngines } = useNativeEngines();
+  // The same total Start's offer asks for: the browser weights plus the engines the agent downloads.
+  const size = aboutSize(offerBytes(plan?.bytes, missingEngineRows(cfg, nativeEngines)));
 
   switch (gap) {
     case "agent_install": return { gap, loading: false, label: `Install ${name}`, tip: `Chat answers with ${name}, which isn't installed yet`, fix: () => open("agents") };

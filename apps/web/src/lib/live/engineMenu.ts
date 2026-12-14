@@ -102,6 +102,17 @@ export function missingEngines(c: PipelineConfig, catalog?: NativeCatalog): { st
   });
 }
 
+/** `missingEngines` with each one's name and download size: what Start's offer lists. O(variants). */
+export function missingEngineRows(c: PipelineConfig, catalog?: readonly { variants: readonly { id: string; name: string; installed: boolean; runnable?: boolean; sizeBytes: number }[] }[]): { name: string; bytes: number }[] {
+  const sizes = new Map(catalog?.flatMap((f) => f.variants.map((v) => [v.id, v.sizeBytes] as const)));
+  return missingEngines(c, catalog).map((m) => ({ name: engineName(m.id, catalog), bytes: sizes.get(m.id) ?? 0 }));
+}
+
+/** The size Start asks for: the hub weights plus the engines the agent downloads.
+ *  Null when the hub's listing could not be read. Pure. */
+export const offerBytes = (weights: number | null | undefined, engines: readonly { bytes: number }[]): number | null =>
+  weights == null ? null : engines.reduce((sum, e) => sum + e.bytes, weights);
+
 /** Why an engine is a poor pick on this computer, for a badge on its card, or
  *  undefined. A measured real-time factor (the agent's benchmark, 1 or more is
  *  slower than the audio) decides alone; with none, a cloned voice on a low

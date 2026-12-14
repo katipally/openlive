@@ -12,7 +12,7 @@ import { lobbyGap, offerStep, readyAgent, useLobbyBlocked } from "@/lib/live/lob
 import { aboutSize, listed, planModels, WEIGHTS_WHERE, type DownloadPlan } from "@/lib/live/weights";
 import { brainIdOf } from "@/lib/telemetryIds";
 import { loadPipelineConfig, isNativeVariant, browserTtsFallback } from "@/lib/live/pipelineConfig";
-import { missingEngines, engineName } from "@/lib/live/engineMenu";
+import { missingEngines, missingEngineRows, offerBytes, engineName } from "@/lib/live/engineMenu";
 import { useNativeEngines, useEngineJobs, variantStatus, downloadEngine, NoticeDownload } from "@/components/settings/PipelineSettings";
 import type { AgentId } from "@/lib/live/liveClient";
 import { CameraPreview, MicMeter, DownloadProgress, DeviceSelect } from "./LiveStage";
@@ -195,10 +195,10 @@ export function Lobby(props: LobbyProps) {
       )}
     </div>
   );
-  const engineRows = missing.map((m) => ({ name: engineName(m.id, engines), bytes: variantStatus(engines, m.id)?.sizeBytes ?? 0 }));
+  const engineRows = missingEngineRows(voice, engines);
   const offerText = (plan: DownloadPlan) => {
     const names = [...planModels(plan), ...engineRows.map((e) => e.name)];
-    const size = aboutSize(plan.bytes === null ? null : plan.bytes + engineRows.reduce((a, e) => a + e.bytes, 0));
+    const size = aboutSize(offerBytes(plan.bytes, engineRows));
     const what = listed(names);
     return `${what[0]!.toUpperCase()}${what.slice(1)} ${names.length > 1 ? "models" : "model"}, downloaded once${size ? `: ${size}` : ". The size couldn't be read just now"}.`;
   };

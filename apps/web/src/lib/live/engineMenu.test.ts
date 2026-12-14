@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { engineName, languageLabel, languagesNote, licenseTag, missingEngines, slowHere, switchNotice, variantGroups, voiceMenu } from "./engineMenu";
+import { engineName, languageLabel, languagesNote, licenseTag, missingEngineRows, missingEngines, offerBytes, slowHere, switchNotice, variantGroups, voiceMenu } from "./engineMenu";
 import { TTS_FAMILIES, pickCompatible, chooseVariant, DEFAULT_PIPELINE_CONFIG } from "./pipelineConfig";
 
 describe("language names", () => {
@@ -114,6 +114,18 @@ test("missingEngines: an engine that cannot run here is not offered, Phonon incl
   expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(true))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
   expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(undefined))).toEqual([{ stage: "tts", id: "phonon-31m-en", standIn: "Kokoro" }]);
   expect(missingEngines(DEFAULT_PIPELINE_CONFIG, phonon(false))).toEqual([]);
+});
+
+test("Start's offer and the home chip total the same size: the hub weights plus each missing engine", () => {
+  const catalog = (installed: boolean) => [{ variants: [{ id: "phonon-31m-en", name: "Phonon", installed, sizeBytes: 108e6 }] }];
+  const rows = missingEngineRows(DEFAULT_PIPELINE_CONFIG, catalog(false));
+  expect(rows).toEqual([{ name: "Phonon", bytes: 108e6 }]);
+  expect(offerBytes(299e6, rows)).toBe(407e6);
+  expect(missingEngineRows(DEFAULT_PIPELINE_CONFIG, catalog(true))).toEqual([]); // installed adds nothing
+  expect(offerBytes(299e6, [])).toBe(299e6);
+  expect(offerBytes(0, rows)).toBe(108e6);   // browser weights cached, the engine still downloads
+  expect(offerBytes(null, rows)).toBeNull(); // the hub's listing could not be read
+  expect(offerBytes(undefined, rows)).toBeNull();
 });
 
 describe("slowHere", () => {
