@@ -302,7 +302,10 @@ export class ConnectorManager {
   }
 }
 
-export const errText = (e: unknown): string => ((e instanceof Error ? e.message : String(e)) || "it failed").slice(0, 400);
+export const errText = (e: unknown): string =>
+  ((e instanceof Error ? e.message : String(e)) || "it failed")
+    .replace(/\bspawn (\S+) ENOENT\b/, "Command not found: $1. Is it installed?")
+    .slice(0, 400);
 
 /** The one manager the server runs. */
 export const connectors = new ConnectorManager();

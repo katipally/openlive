@@ -13,7 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), "ol-connectors-"));
 process.env.OPENLIVE_HOME = dir;
 process.env.OPENLIVE_ENC_KEY = "cd".repeat(32);
 const db = await import("@openlive/db");
-const { ConnectorManager, ConsentRequired } = await import("./manager.ts");
+const { ConnectorManager, ConsentRequired, errText } = await import("./manager.ts");
 const { connectorTools } = await import("./tools.ts");
 const { ToolRegistry } = await import("../capabilities/registry.ts");
 const { serveMcp } = await import("../capabilities/mcp.ts");
@@ -50,6 +50,14 @@ async function agentSession(elicit?: (r: unknown) => Promise<{ action: "accept" 
   await agent.connect(new AgentTransport(new URL(served.wire.url!)));
   return { agent, done: async () => { await agent.close(); await served.close(); } };
 }
+
+describe("a connector's failure text", () => {
+  it("says a missing command plainly, and leaves other failures as they are", () => {
+    expect(errText(new Error("spawn npx-nope ENOENT"))).toBe("Command not found: npx-nope. Is it installed?");
+    expect(errText(new Error("Connection closed"))).toBe("Connection closed");
+    expect(errText("")).toBe("it failed");
+  });
+});
 
 describe("a stdio connector", () => {
   it("never starts before the person agrees to run it", async () => {
