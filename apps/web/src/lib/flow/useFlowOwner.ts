@@ -182,7 +182,7 @@ export function useFlowOwner(): void {
         summoned.current = true;
         fact = openFact(by, perf.mark());
         api.summon(mode);
-        if (!mode) void reportVoiceStack("flow", configFor(surfaceVoice(settings.current, "flow")), brain);
+        if (!mode) void reportVoiceStack("flow", configFor(surfaceVoice(settings.current, "flow")), () => brain);
       }
       publish();
     };

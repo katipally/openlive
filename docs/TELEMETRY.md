@@ -188,7 +188,7 @@ Limit: at most 1 per day for each `surface`.
 
 ### `voice_stack`
 
-The first time each day that you use Chat, Flow or Dictate, sent when that use starts: which speech engine families, voice activity model and turn-taking engine that feature runs on. Flow and Dictate report their own engines when you gave them their own, and the shared ones otherwise. Never the model, variant, size or voice, and never the model id of the brain.
+The first time each day that you use Chat, Flow or Dictate, sent when that use starts: which speech engine families, voice activity model and turn-taking engine that feature runs on, plus your language, whether WebGPU is available, and where the native speech engine runs (CPU or which GPU backend). Flow and Dictate report their own engines when you gave them their own, and the shared ones otherwise. Never the model, variant, size or voice, and never the model id of the brain.
 
 Limit: at most 1 per day for each `surface`.
 
@@ -203,7 +203,7 @@ Limit: at most 1 per day for each `surface`.
 | `brain_kind` | Whether the brain is a model provider you set up or a coding agent. Dictate sends none. | `api`, `acp` | sometimes |
 | `brain_id` | Which provider or coding agent. | one of the [provider ids](#provider-ids) or [coding agent ids](#coding-agent-ids) | sometimes |
 | `brain_model` | The family of the model the brain is set to. Never the model id or version. | one of the [model families](#model-families) | sometimes |
-| `accel` | Where the native speech engine you use runs on this computer. Sent only when that engine is installed and measured. | one of the [acceleration providers](#acceleration-providers) | sometimes |
+| `accel` | The backend the native speech engine in use runs on: the speech-to-text engine if it is native, else the text-to-speech one. Sent only when that engine is installed and measured. | one of the [acceleration providers](#acceleration-providers) | sometimes |
 | `webgpu` | Whether WebGPU was available for the on-device voice models. | true or false | sometimes |
 
 ### `app_updated`

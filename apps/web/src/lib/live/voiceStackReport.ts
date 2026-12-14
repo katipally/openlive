@@ -20,14 +20,22 @@ export async function chatBrain(): Promise<StackBrain | undefined> {
 
 const sentOn = new Map<StackSurface, string>();
 
-/** The first use of `surface` each local day reports its stack; main caps it the same way, this only spares the lookups. Never throws. */
-export async function reportVoiceStack(surface: StackSurface, cfg: PipelineConfig, brain?: StackBrain | Promise<StackBrain | undefined>): Promise<void> {
-  const day = new Date().toDateString();
-  if (sentOn.get(surface) === day) return;
-  sentOn.set(surface, day);
+/** The first use of `surface` each local day reports its stack; main caps it the same way, this only spares the lookups.
+ *  Nothing is fetched while sharing is off, and a day is spent only by a report that was sent: Chat and Flow wait until the brain is known. Never throws. */
+export async function reportVoiceStack(surface: StackSurface, cfg: PipelineConfig, brain?: () => Promise<StackBrain | undefined> | StackBrain | undefined): Promise<void> {
   try {
-    const slow = new Promise<null>((done) => setTimeout(done, ACCEL_WAIT_MS, null));
-    const [perf, b] = await Promise.all([Promise.race([getVoicePerf(), slow]).catch(() => null), Promise.resolve(brain).catch(() => undefined)]);
-    telemetry.track("voice_stack", voiceStackOf(surface, cfg, { brain: b, perf, webgpu: hasWebGPU() }));
+    if (!(await telemetry.get())?.enabled) return;
+    const day = new Date().toDateString();
+    if (sentOn.get(surface) === day) return;
+    sentOn.set(surface, day);
+    try {
+      const b = await brain?.();
+      if (brain && !b?.kind) return void sentOn.delete(surface);
+      const slow = new Promise<null>((done) => setTimeout(done, ACCEL_WAIT_MS, null));
+      const perf = await Promise.race([getVoicePerf(), slow]).catch(() => null);
+      telemetry.track("voice_stack", voiceStackOf(surface, cfg, { brain: b, perf, webgpu: hasWebGPU() }));
+    } catch {
+      sentOn.delete(surface);
+    }
   } catch {}
 }

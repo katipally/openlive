@@ -7,7 +7,7 @@ Releases before 0.1.9 predate this file — see the
 ## [Unreleased]
 
 ### Added
-- **Daily voice setup telemetry.** Once a day per feature (Chat, Flow, Dictate): the speech engine family, voice activity model and turn-taking engine in use, as fixed labels with no model, variant or voice; Dictate sessions now carry their speech engine family.
+- **Daily voice setup telemetry.** Once a day per feature (Chat, Flow, Dictate): the speech engine family, voice activity model, turn-taking engine, language, WebGPU availability and native engine backend (CPU or GPU) in use, as fixed labels with no model, variant or voice; Dictate sessions now carry their speech engine family.
 
 ## [0.5.0] - 2026-12-13
 
