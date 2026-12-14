@@ -13,8 +13,6 @@ import { useVoicePrefs } from "../prefs.ts";
 
 /** The defaults with restricted-license models allowed, for tests that pick one. */
 const OPEN: PipelineConfig = { ...DEFAULT_PIPELINE_CONFIG, allowRestricted: true };
-// Languages no voice engine speaks yet: MOSS-TTS-Nano, the Arabic default, has no Arabic voice (en and zh only).
-const NO_VOICE_YET = new Set<string>(["ar"]);
 
 test("empty / garbage input → defaults", () => {
   assert.deepEqual(mergePipelineConfig({}), DEFAULT_PIPELINE_CONFIG);
@@ -198,7 +196,6 @@ test("languageSupport: by config, by variant, by family", () => {
 test("every curated language has a recommended STT and TTS engine that speaks it", () => {
   for (const lang of LANGUAGE_CODES) {
     for (const stage of ["stt", "tts"] as const) {
-      if (NO_VOICE_YET.has(lang) && stage === "tts") continue;
       assert.equal(languageSupport(LANGUAGE_DEFAULTS[lang][stage], lang), true, `${lang} ${stage}`);
     }
   }
@@ -217,10 +214,9 @@ test("every curated language has a recommended STT and TTS engine that speaks it
 test("pickCompatible: from the defaults, every curated language", () => {
   const want: Record<string, string> = {
     en: "phonon-31m-en", es: "supertonic", fr: "supertonic", de: "supertonic", it: "supertonic", pt: "supertonic", hi: "supertonic",
-    zh: "kokoro-multi-v1_0", ja: "supertonic", ko: "supertonic", uk: "supertonic", ru: "supertonic",
+    zh: "kokoro-multi-v1_0", ja: "supertonic", ko: "supertonic", uk: "supertonic", ru: "supertonic", ar: "supertonic",
   };
   for (const lang of LANGUAGE_CODES) {
-    if (NO_VOICE_YET.has(lang)) continue;
     const { cfg, changes, unsupported } = pickCompatible(DEFAULT_PIPELINE_CONFIG, lang);
     assert.equal(cfg.language, lang);
     assert.equal(cfg.stt.variant, "whisper", lang); // Whisper's multilingual build speaks them all
@@ -231,18 +227,11 @@ test("pickCompatible: from the defaults, every curated language", () => {
   }
 });
 
-test("pickCompatible: Arabic has a transcriber everywhere and no voice yet, so the voice stays and the stage is named", () => {
-  const web = pickCompatible(DEFAULT_PIPELINE_CONFIG, "ar");
-  assert.equal(web.cfg.language, "ar");
-  assert.equal(web.cfg.stt.variant, "whisper");
-  assert.equal(web.cfg.tts.variant, DEFAULT_PIPELINE_CONFIG.tts.variant);
-  assert.deepEqual(web.unsupported, ["tts"]);
-  assert.deepEqual(web.changes, []);
-  const native = pickCompatible(chooseVariant(chooseVariant(OPEN, "stt", "parakeet-0.6b-v2-int8"), "tts", "pocket-int8"), "ar");
-  assert.equal(native.cfg.stt.variant, "nemotron-3.5-160ms-int8");
-  assert.deepEqual(native.unsupported, ["tts"]);
+test("pickCompatible: Arabic is heard by Whisper or Nemotron 3.5 and spoken by Supertonic", () => {
   assert.equal(languageSupport("nemotron-3.5", "ar"), true);
   assert.equal(languageSupport("whisper", "ar"), true);
+  assert.equal(languageSupport("supertonic", "ar"), true);
+  assert.equal(languageSupport("moss", "ar"), false);
 });
 
 test("pickCompatible: from native engines, every curated language, with and without the agent's catalog", () => {
@@ -254,9 +243,9 @@ test("pickCompatible: from native engines, every curated language, with and with
     pt: ["parakeet-0.6b-v3-int8", "kokoro-multi-v1_0"], hi: ["nemotron-3.5-160ms-int8", "kokoro-multi-v1_0"],
     zh: ["nemotron-3.5-160ms-int8", "kokoro-multi-v1_0"], ja: ["nemotron-3.5-160ms-int8", "supertonic"], ko: ["nemotron-3.5-160ms-int8", "supertonic"],
     uk: ["parakeet-0.6b-v3-int8", "supertonic"], ru: ["parakeet-0.6b-v3-int8", "supertonic"],
+    ar: ["nemotron-3.5-160ms-int8", "supertonic"],
   };
   for (const lang of LANGUAGE_CODES) {
-    if (NO_VOICE_YET.has(lang)) continue;
     const { cfg } = pickCompatible(native, lang);
     assert.deepEqual([cfg.stt.variant, cfg.tts.variant], offline[lang], lang);
   }
@@ -281,8 +270,7 @@ test("pickCompatible: from native engines, every curated language, with and with
 test("pickCompatible: MOSS-TTS-Nano stays in the languages it has a voice for and gives way in the rest", () => {
   const moss = chooseVariant(OPEN, "tts", "moss-tts-nano");
   for (const lang of ["en", "zh"] as const) assert.equal(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
-  for (const lang of ["es", "uk", "ru", "ja"] as const) assert.notEqual(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
-  assert.deepEqual(pickCompatible(moss, "ar").unsupported, ["tts"]);
+  for (const lang of ["es", "uk", "ru", "ja", "ar"] as const) assert.notEqual(pickCompatible(moss, lang).cfg.tts.variant, "moss-tts-nano", lang);
 });
 
 // ── restricted licenses ──────────────────────────────────────────────────────

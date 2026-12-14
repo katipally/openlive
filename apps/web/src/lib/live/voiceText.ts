@@ -36,7 +36,7 @@ const ENGLISH_CHARS_PER_SEC = 16;
  * characters is already about 400 of Kokoro's 510 phoneme tokens.
  * Rates measured 2026-09-24 over two to four sentences each: Kokoro v1.0 fp32
  * on the agent es 18-20, fr 19-23, it 18, pt 18, hi 13, zh 4.6-5.1; Supertonic 3
- * in the browser es 17, fr 19, de 18, it 16, pt 17, hi 18, ja 7.3-12, ko 8-12.
+ * in the browser es 17, fr 19, de 18, it 16, pt 17, hi 18, ja 7.3-12, ko 8-12; on the agent ar 9.3-10.8 (2026-12-13).
  * The languages at or above English's 16 use English's numbers.
  * `maxSpoken`: the most of toSpeech's output one engine call gets. Spelled-out
  * numbers and names grow a chunk (twice over, for a line of prices), and
@@ -50,7 +50,7 @@ const LANG_TEXT: Record<string, { rate: number; spaced: boolean; maxChunk: numbe
   zh: { rate: 4.5, spaced: false, maxChunk: 120, maxSpoken: 150 },
   ja: { rate: 7, spaced: false, maxChunk: 120, maxSpoken: 150 },
   ko: { rate: 8, spaced: true, maxChunk: 120, maxSpoken: 150 },
-  ar: { rate: 12, spaced: true, maxChunk: MAX_CHUNK_CHARS, maxSpoken: 2 * MAX_CHUNK_CHARS },
+  ar: { rate: 9, spaced: true, maxChunk: MAX_CHUNK_CHARS, maxSpoken: 2 * MAX_CHUNK_CHARS },
 };
 const langText = (lang: string) => LANG_TEXT[lang] ?? LANG_TEXT.en!;
 

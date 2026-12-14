@@ -393,7 +393,7 @@ test("estimateSpeechMs: a language's own rate, the engine's in English", () => {
   assert.equal(estimateSpeechMs("x".repeat(14), "piper", 2, "ja"), 1000);
   assert.equal(estimateSpeechMs("x".repeat(32), "pocket", 1, "es"), 2000); // Spanish speaks at English's pace
   assert.equal(estimateSpeechMs("x".repeat(30), "kitten", 1, "en"), 3000);
-  assert.equal(estimateSpeechMs("x".repeat(12), "piper", 1, "ar"), 1000);
+  assert.equal(estimateSpeechMs("x".repeat(9), "piper", 1, "ar"), 1000);
 });
 
 test("captionWindow: the last words heard, five English words or about twelve characters wide", () => {
