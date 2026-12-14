@@ -30,6 +30,9 @@ const hasVision = (providerId: string, m: ModelInfo) => m.vision ?? modelVision(
 // a model can take.
 const PROVIDERS = BUILTIN_PROVIDERS.map((p) => ({ id: p.id, name: p.name, protocol: p.protocol, keyless: !!p.keyless }));
 
+/** What an empty model list asks for: a keyless provider needs its server, not a key. */
+const loadHint = (keyless?: boolean) => (keyless ? "Add the server address to load models…" : "Add a key to load models…");
+
 function ModelBadges({ providerId, m }: { providerId: string; m?: ModelInfo }) {
   if (!m) return null;
   const vision = hasVision(providerId, m);
@@ -76,7 +79,7 @@ function VisionModelPicker() {
         {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </Select>
       <SearchSelect value={settings?.visionModel ?? ""} onChange={(id) => save.mutate({ visionModel: id })}
-        options={options} placeholder={models.length ? "None, so the live model sees" : modelsError?.message ?? "Add a key to load models…"}
+        options={options} placeholder={models.length ? "None, so the live model sees" : modelsError?.message ?? loadHint(PROVIDERS.find((p) => p.id === vProvider)?.keyless)}
         disabled={!models.length} emptyText="No vision models here" />
       {settings?.visionModel
         ? <Button variant="ghost" size="sm" onClick={() => save.mutate({ visionModel: "" })} className="self-start">Clear, so the live model sees</Button>
@@ -163,7 +166,7 @@ export function ModelsSettings() {
               <ListRow label="Model" info={`Fetched live from ${provider?.name ?? "the provider"}. A fast one with vision suits voice best.`}>
                 <div className="min-w-0 flex-1 basis-56">
                   <SearchSelect value={settings?.liveModel ?? ""} onChange={changeModel} options={options}
-                    placeholder={models.length ? `Recommended: ${fallbackModel}` : "Add a key to load models…"}
+                    placeholder={models.length ? `Recommended: ${fallbackModel}` : loadHint(provider?.keyless)}
                     disabled={!models.length} emptyText="No models match" />
                 </div>
                 {modelsError && <div role="alert" className="basis-full"><StatusDot tone="danger">{modelsError.message}</StatusDot></div>}
