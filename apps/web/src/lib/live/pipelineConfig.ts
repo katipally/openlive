@@ -118,8 +118,11 @@ export const activeTurnPreset = (c: PipelineConfig): TurnPresetId | "custom" => 
 export const withWait = (c: PipelineConfig, v: TurnPresetValues): PipelineConfig =>
   ({ ...c, vad: { ...c.vad, redemptionMs: v.redemptionMs }, turn: { ...c.turn, threshold: v.threshold, holdMs: v.holdMs } });
 
-/** `accent` groups the voices: an English accent, or a language for a catalog voice. */
-export interface VoiceOption { id: string; name: string; accent: string; gender: "Female" | "Male" }
+/** `accent` is an English accent; a voice that is no accent's (a Supertonic style reads every language) has none. */
+export interface VoiceOption { id: string; name: string; accent?: string; gender: "Female" | "Male" }
+
+/** A voice's line under its name: "American · Female", or just the gender with no accent. */
+export const voiceTag = (v: VoiceOption): string => [v.accent, v.gender].filter(Boolean).join(" · ");
 
 // The 28 English Kokoro voices shipped in kokoro-js 1.2.1 (its `.voices` getter).
 // ponytail: hardcoded — stable for this model version; update the list if kokoro-js
@@ -143,7 +146,6 @@ export const KOKORO_VOICES: VoiceOption[] = VOICE_IDS.map((id) => ({
 export const SUPERTONIC_VOICES: VoiceOption[] = (["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"] as const).map((id) => ({
   id,
   name: `${id[0] === "M" ? "Male" : "Female"} ${id[1]}`,
-  accent: "American",
   gender: id[0] === "M" ? "Male" : "Female",
 }));
 

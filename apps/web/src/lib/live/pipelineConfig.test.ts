@@ -4,7 +4,7 @@ import assert from "node:assert";
 import { test } from "vitest";
 import { LANGUAGE_CODES } from "@openlive/shared";
 import {
-  mergePipelineConfig, clampPipelineConfig, PRONUNCIATION_LIMITS, workerTag, tagCached, DEFAULT_PIPELINE_CONFIG, KOKORO_VOICES, SUPERTONIC_VOICES,
+  mergePipelineConfig, clampPipelineConfig, PRONUNCIATION_LIMITS, workerTag, tagCached, DEFAULT_PIPELINE_CONFIG, KOKORO_VOICES, SUPERTONIC_VOICES, voiceTag,
   STT_FAMILIES, TTS_FAMILIES, CURATED_LANGUAGES, LANGUAGE_DEFAULTS, languageSupport, pickCompatible, chooseFamily, chooseVariant,
   defaultVariant, nativeFirst, whisperCheckpoint, whisperMaxTokens, browserTtsFallback, offerPhonon, PHONON_VOICE_OPTIONS, familyInfo, variantInfo, isRestricted, loadPipelineConfig, savePipelineConfig, seedPipelineEngines, onPipelineConfig,
   type PipelineConfig,
@@ -106,6 +106,12 @@ test("migration: every pre-variant TTS engine lands on its variant and keeps a v
   assert.equal(mergePipelineConfig({ tts: { engine: "kitten", voice: "af_heart" } }).tts.voice, "bella");
   assert.equal(mergePipelineConfig({ tts: { engine: "bark" } }).tts.variant, "phonon-31m-en");
   assert.equal(SUPERTONIC_VOICES.length, 10);
+});
+
+test("a voice's line names its accent only when it has one: Supertonic's styles are no accent's", () => {
+  assert.equal(voiceTag(KOKORO_VOICES[0]!), "American · Female");
+  assert.ok(SUPERTONIC_VOICES.every((v) => v.accent === undefined));
+  assert.deepEqual(SUPERTONIC_VOICES.map(voiceTag).slice(4, 6), ["Male", "Female"]);
 });
 
 test("pronunciations: trimmed, capped, defaulted; an entry with no word is dropped", () => {
