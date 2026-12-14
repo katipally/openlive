@@ -6,22 +6,27 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Added
-- **Phonon 31M is the new default English voice.** Gradium's small speech model streams from
-  the first 80 ms, with 12 voices (Harper is the default), and runs in the desktop app's agent on
-  your CPU or GPU, whichever it measures faster. It is a separate download of about 108 MB, asked
+- **Phonon 31M is the English default for everyone.** Gradium's small speech model streams
+  from the first 80 ms, with 12 voices (Harper is the default). In the desktop app it runs on
+  your CPU, or on a GPU where it measures faster (Core ML is left out), and its speed is fixed,
+  so the Speaking speed slider is off for it. It is a separate download of about 108 MB, asked
   for with the other voice models; until it is there, Kokoro speaks. English users on Kokoro
   move to Phonon once, with a one-click way back ("Switch back to Kokoro" restores the voice you
   had); machines that can't run Phonon keep Kokoro.
 - **MOSS-TTS-Nano, a native voice that clones a reference clip.** Pick it in Settings >
-  Speech engine for English or Chinese (7 voices). It runs on this computer's
-  CPU, streams as it generates, and downloads about 760 MB from Hugging Face on request.
-  It is Apache 2.0. Languages it has no voice for keep their other engines.
+  Speech engine for English or Chinese, with 7 voices: Ava, Bella, Adam and Nathan in English,
+  Junhao, Zhiming and Lingyu in Chinese. It runs on this computer's CPU, uses about 1 GB of
+  memory while speaking, streams as it generates, and downloads about 760 MB from Hugging Face
+  on request. It is Apache 2.0. Languages it has no voice for, Arabic and Russian among them,
+  keep their other engines.
 - **Arabic speech.** Pick Arabic in Settings > Voice and OpenLive hears you with
   Nemotron 3.5 or Whisper, and the reply comes back in Arabic. Arabic text reads right to left
   in the transcript, Flow, history titles, dictate and the message box, and the Arabic
   question mark and comma now pace and split spoken sentences. Replies are spoken by
-  Supertonic 3, with any of its 10 voices. (#66)
+  Supertonic 3 (10 voices). (#66)
 
 ### Changed
 - **Electron 45** (Chromium 156) replaces Electron 44, with electron-builder 26.18 and electron-updater 6.8.11. Screen sharing is now allowed under Electron's new `display-capture` permission, which 45 reports apart from the microphone and camera.
@@ -40,7 +45,13 @@ Releases before 0.1.9 predate this file — see the
 - **A hidden agent's sessions are never read.** Hiding an agent in Settings > Agents already
   hid it from History, but its session files were still scanned; now they are not opened.
 - **Settings > Chat no longer scans other agents just to count your chats.**
-- **Kokoro keeps one voice through a whole reply.** In the browser the voice could change character a few sentences in, because Kokoro picks its voice style by how long each spoken piece is. Every piece now uses the same style, so af_heart and the other Kokoro voices sound the same from the first word to the last. (#67)
+- **Kokoro holds its voice steadier through a reply in the browser.** Every spoken piece now uses one style; very short pieces render a little slower. The desktop app's CPU Kokoro is unchanged. (#67)
+- **A Stop button, and Esc, cut a reply short.**
+- **Voice cloning no longer crashes on a mostly silent recording.** A reference clip is trimmed and checked first, and one with too little speech is refused.
+- **Closing the window during a call asks first**, instead of ending the call.
+- **A shorter chat retention, "Keep nothing" included, asks before it deletes** the chats you already have.
+- **Connection and missing-command errors read plainly.** A local server defaults to a model it has, keyless providers ask for a server address instead of a key, and a connector whose command is not installed says so.
+- **Download sizes match everywhere.** Engine cards, the consent dialog and the home chip quote the same total.
 
 ## [0.4.2] - 2026-11-21
 
