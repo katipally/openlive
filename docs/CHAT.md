@@ -126,6 +126,7 @@ a cloned voice ask the same way, in place, before anything more downloads.
 | `M` | Mute or unmute |
 | `C` | Camera on or off |
 | `S` | Share screen |
+| `Esc` | Stop the reply |
 | `T` | Activity panel |
 | `H` | History |
 | `⌘E` (`Ctrl+E`) | End call |

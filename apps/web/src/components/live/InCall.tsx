@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, Square } from "lucide-react";
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
@@ -11,7 +11,7 @@ import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/
 import { captionWords, wordsHeard } from "@openlive/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
-import { selectHints, showsChip } from "@/lib/hints";
+import { selectHints } from "@/lib/hints";
 import { Orb } from "./Orb";
 import { CameraPiP } from "./CameraPiP";
 import { ScreenTile } from "./ScreenTile";
@@ -22,6 +22,7 @@ import { TranscriptPanel } from "./TranscriptPanel";
 import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
 import { isTextTarget } from "@/lib/live/keyTargets";
+import { canStop, isStopKey } from "@/lib/live/stopReply";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, Button, Swap, Tooltip, notice } from "@/components/ui";
@@ -60,7 +61,7 @@ export function InCall(props: InCallProps) {
     ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId,
   })));
   // An error with a fix is the chip above the dock; the banner carries the rest, so none shows twice.
-  const chipHasError = useLiveStore((s) => selectHints({ phase: s.phase, active: s.active, boundAgent: s.boundAgent, agentMeta: s.agentMeta, error: s.error, errorCode: s.errorCode }).some(showsChip));
+  const chipHasError = useLiveStore((s) => selectHints({ phase: s.phase, active: s.active, boundAgent: s.boundAgent, agentMeta: s.agentMeta, error: s.error, errorCode: s.errorCode }).length > 0);
   const root = useRef<HTMLDivElement>(null);
   const sharing = cameraOn || screenOn; // orb shrinks into the bar while a visual source is on
 
@@ -146,6 +147,7 @@ export function InCall(props: InCallProps) {
       if (useUi.getState().settingsOpen || permission || elicitation || document.querySelector('[aria-modal="true"]') || isTextTarget(t)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e") { e.preventDefault(); featureUsed("n_call_shortcut"); handleEnd(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (isStopKey(e, useLiveStore.getState().phase)) { featureUsed("n_call_shortcut"); e.preventDefault(); useLiveStore.getState().interruptReply?.(); return; }
       switch (e.key) {
         case "m": case "M": toggleMute(); break;
         case "c": case "C": void toggleCamera(); break;
@@ -224,6 +226,7 @@ export function InCall(props: InCallProps) {
             <ControlWithMenu on={cameraOn} icon={cameraOn ? Video : VideoOff} label={cameraOn ? "Turn camera off" : "Turn camera on"} keys="C" onClick={() => void toggleCamera()}
               devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
             <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
+            {canStop(phase) && <IconBtn on={false} label="Stop" keys="Esc" onClick={() => useLiveStore.getState().interruptReply?.()} icon={Square} />}
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
             <EndCallButton onEnd={handleEnd} />
           </div>

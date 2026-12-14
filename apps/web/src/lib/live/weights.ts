@@ -2,7 +2,8 @@
 // which of them are not in the browser cache yet, and what fetching those
 // costs, read from the hub's own file listing. Nothing here downloads a model:
 // it is what the user is shown before agreeing to.
-import { whisperCheckpoint, isNativeVariant, type PipelineConfig } from "./pipelineConfig";
+import type { LanguageCode } from "@openlive/shared";
+import { whisperCheckpoint, isNativeVariant, WHISPER_SIZE_IDS, type PipelineConfig, type WhisperSize } from "./pipelineConfig";
 
 export type ModelKey = "stt" | "tts" | "turn";
 export type Tier = "webgpu" | "wasm";
@@ -120,12 +121,27 @@ function sizeOf(f: WeightFile): Promise<number> {
 /** What is left to download: `bytes` is null when the hub's listing could not be read. */
 export interface DownloadPlan { missing: WeightFile[]; bytes: number | null }
 
+/** The total size of `files`, whether cached or not; null when the hub's listing could not be read. */
+export async function totalBytes(files: WeightFile[]): Promise<number | null> {
+  try { return (await Promise.all(files.map(sizeOf))).reduce((a, b) => a + b, 0); }
+  catch { return null; }
+}
+
 /** The missing files of `files` and their total size. O(files), one listing request per repo folder. */
 export async function downloadPlan(files: WeightFile[]): Promise<DownloadPlan> {
   const missing = await missingWeights(files);
-  if (!missing.length) return { missing, bytes: 0 };
-  try { return { missing, bytes: (await Promise.all(missing.map(sizeOf))).reduce((a, b) => a + b, 0) }; }
-  catch { return { missing, bytes: null }; }
+  return { missing, bytes: missing.length ? await totalBytes(missing) : 0 };
+}
+
+/** What each browser engine downloads on `tier` in `lang`, by the same files and
+ *  sizes a plan uses, so a card and the consent that follows it never disagree. */
+export interface EngineBytes { whisper: Record<WhisperSize, number | null>; kokoro: number | null; supertonic: number | null }
+export async function engineBytes(lang: LanguageCode, tier: Tier): Promise<EngineBytes> {
+  const [kokoro, supertonic, ...sizes] = await Promise.all([
+    totalBytes(voiceWeights("kokoro", tier)), totalBytes(voiceWeights("supertonic", tier)),
+    ...WHISPER_SIZE_IDS.map((s) => totalBytes(whisperWeights(whisperCheckpoint(s, lang, tier), tier))),
+  ]);
+  return { whisper: Object.fromEntries(WHISPER_SIZE_IDS.map((s, i) => [s, sizes[i]])) as EngineBytes["whisper"], kokoro, supertonic };
 }
 
 const MODEL_WORDS: Record<ModelKey, string> = { stt: "speech recognition", tts: "voice", turn: "turn-taking" };
@@ -143,8 +159,14 @@ export function voiceModels(settled: boolean, cached: boolean, plan: DownloadPla
 
 /** "about 210 MB", "about 1.6 GB"; null for an unknown size. Decimal units, as the engine lists use. */
 export function aboutSize(bytes: number | null): string | null {
+  const s = sizeLabel(bytes);
+  return s && `about ${s}`;
+}
+
+/** "212 MB", "1.6 GB"; null for an unknown size. */
+export function sizeLabel(bytes: number | null): string | null {
   if (bytes === null) return null;
-  return bytes >= 1e9 ? `about ${(bytes / 1e9).toFixed(1)} GB` : `about ${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 /** "a", "a and b", "a, b and c". */

@@ -29,19 +29,12 @@ export interface HintInputs {
 const AGENT_DOWN: ReadonlySet<ErrorClass> = new Set(["agent_start_failed", "agent_start_timeout", "agent_no_output", "agent_stalled", "agent_crashed"]);
 
 // The `code` on an error says which fix applies; the words are the fallback for a brain that sent none.
+// Any other error has no fix, so it is the call's top banner alone.
 function errorHint(error: string, code: ErrorClass | undefined, agent: boolean): Hint | null {
-  const openAgents = () => useUi.getState().openSettingsTab("agents");
   const agentDown = code ? AGENT_DOWN.has(code) || (code === "auth" && agent)
     : /installed|signed in|sign in|exited before connecting|isn't running|not running/i.test(error);
-  if (agentDown) return { id: "err-agent", text: error, action: { label: "Open Agents settings", run: openAgents } };
-  if (code ? code === "agent_no_folder" : /pick a project folder/i.test(error)) {
-    return { id: "err-folder", text: error }; // the lobby's folder field is right there
-  }
-  return { id: "err", text: error };
+  return agentDown ? { id: "err-agent", text: error, action: { label: "Open Agents settings", run: () => useUi.getState().openSettingsTab("agents") } } : null;
 }
-
-/** Whether a hint earns its chip: an error with a fix. A bare one is the call's top banner already. */
-export const showsChip = (h: Hint): boolean => !h.id.startsWith("err") || !!h.action;
 
 /** At most ONE hint (error recovery only). Pure — callers pass store state in. */
 export function selectHints(s: HintInputs): Hint[] {

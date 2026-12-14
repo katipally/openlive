@@ -268,6 +268,9 @@ test("pickCompatible: from native engines, every curated language, with and with
   assert.equal(pickCompatible(native, "hi", catalog).cfg.stt.variant, "nemotron-3.5-160ms-int8");
   const zh = pickCompatible(native, "zh", catalog);
   assert.deepEqual(zh.changes.find((c) => c.stage === "tts"), { stage: "tts", from: "pocket-int8", to: "kokoro-multi-v1_0", needsDownload: true });
+  // Any installed variant of the recommended Nemotron 3.5 beats the browser's Whisper.
+  const slow = [{ variants: [{ id: "nemotron-3.5-560ms-int8", installed: true }, { id: "nemotron-3.5-160ms-int8", installed: false }] }];
+  assert.deepEqual(pickCompatible(native, "zh", slow).changes.find((c) => c.stage === "stt"), { stage: "stt", from: "parakeet-0.6b-v2-int8", to: "nemotron-3.5-560ms-int8", needsDownload: false });
   // Staying in a family: Parakeet v2 → v3 when v3 is there.
   const withV3 = [{ variants: [{ id: "parakeet-0.6b-v3-int8", installed: true }] }];
   assert.equal(pickCompatible(native, "fr", withV3).cfg.stt.variant, "parakeet-0.6b-v3-int8");
