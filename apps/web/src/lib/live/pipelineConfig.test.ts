@@ -496,6 +496,24 @@ test("Phonon: English only, an open license, and Kokoro stands in where the agen
   assert.equal(pickCompatible(pocket, "es").cfg.tts.variant, "kokoro-multi-v1_0"); // a picked native engine still moves to a native one
 });
 
+test("pickCompatible: a language switch that moved an engine is undone by switching back, and a pick of the user's ends it", () => {
+  const ar = pickCompatible(DEFAULT_PIPELINE_CONFIG, "ar").cfg;
+  assert.equal(ar.tts.variant, "supertonic");
+  assert.equal(ar.tts.displaced, "phonon-31m-en");
+  const en = pickCompatible(ar, "en");
+  assert.equal(en.cfg.tts.variant, "phonon-31m-en");
+  assert.equal(en.cfg.tts.displaced, undefined);
+  assert.deepEqual(en.changes.filter((c) => c.stage === "tts"), [{ stage: "tts", from: "supertonic", to: "phonon-31m-en", needsDownload: false }]);
+  const ja = pickCompatible(ar, "ja").cfg; // Supertonic still speaks it: nothing moves, the memory stays
+  assert.deepEqual([ja.tts.variant, ja.tts.displaced], ["supertonic", "phonon-31m-en"]);
+  assert.equal(pickCompatible(pickCompatible(ja, "es").cfg, "en").cfg.tts.variant, "phonon-31m-en");
+  const picked = chooseVariant(ar, "tts", "kokoro");
+  assert.equal(picked.tts.displaced, undefined);
+  assert.equal(pickCompatible(picked, "en").cfg.tts.variant, "kokoro");
+  assert.equal(mergePipelineConfig(JSON.parse(JSON.stringify(ar))).tts.displaced, "phonon-31m-en");
+  assert.equal(mergePipelineConfig({ tts: { displaced: "no-such" } }).tts.displaced, undefined);
+});
+
 test("Phonon's voices: twelve, each unique, the default among them", () => {
   assert.equal(PHONON_VOICE_OPTIONS.length, 12);
   assert.equal(new Set(PHONON_VOICE_OPTIONS.map((v) => v.id)).size, 12);

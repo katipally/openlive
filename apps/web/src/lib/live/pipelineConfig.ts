@@ -31,8 +31,10 @@ export type TurnEngine = "smart-turn" | "silence";
 export type Stage = "stt" | "tts";
 
 /** An engine and the variant of it in use. `variants` remembers the last
- *  variant picked per family, so switching back to a family restores it. */
-export interface StageChoice { family: string; variant: string; variants: Record<string, string> }
+ *  variant picked per family, so switching back to a family restores it.
+ *  `displaced` is the variant a language switch moved the stage off, which the
+ *  next switch to a language it speaks puts back; any pick of the user's clears it. */
+export interface StageChoice { family: string; variant: string; variants: Record<string, string>; displaced?: string }
 
 export interface PipelineConfig {
   language: LanguageCode;                                        // what the user speaks, and what every stage (and the reply) follows
@@ -424,9 +426,10 @@ export function chooseVariant(c: PipelineConfig, stage: Stage, variant: string):
   const { family } = hit;
   const id = hit.variant.id;
   const variants = { ...c[stage].variants, [family.id]: id };
-  if (stage === "stt") return { ...c, stt: { ...c.stt, family: family.id, variant: id, variants } };
+  if (stage === "stt") { const { displaced: _, ...stt } = c.stt; return { ...c, stt: { ...stt, family: family.id, variant: id, variants } }; }
   const keep = family.voices ? family.voices.some((v) => v.id === c.tts.voice) : family.id === c.tts.family && id === c.tts.variant;
-  return { ...c, tts: { ...c.tts, family: family.id, variant: id, variants, voice: keep ? c.tts.voice : family.defaultVoice ?? "" } };
+  const { displaced: _, ...tts } = c.tts;
+  return { ...c, tts: { ...tts, family: family.id, variant: id, variants, voice: keep ? c.tts.voice : family.defaultVoice ?? "" } };
 }
 
 /** Switch the stage to `family`, on familyVariant. Pure. */
@@ -447,6 +450,8 @@ export interface EngineChange { stage: Stage; from: string; to: string; needsDow
  * other; with the agent's `catalog`, only downloaded native engines, and a
  * download only when nothing downloaded speaks it (`needsDownload`); a
  * restricted engine only when the user allowed those.
+ * An engine an earlier switch displaced comes back, whatever it was swapped
+ * for, once `lang` is one it speaks (never a download the user did not pick).
  * `unsupported` names a stage nothing can do in `lang`. O(variants).
  */
 export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: NativeCatalog): { cfg: PipelineConfig; changes: EngineChange[]; unsupported: Stage[] } {
@@ -457,6 +462,12 @@ export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: 
   const unsupported: Stage[] = [];
   for (const stage of ["stt", "tts"] as const) {
     const cur = c[stage].variant;
+    const back = c[stage].displaced;
+    if (back && speaks(back, lang) && permitted(c, back)) {
+      cfg = chooseVariant(cfg, stage, back);
+      if (back !== cur) changes.push({ stage, from: cur, to: back, needsDownload: false });
+      continue;
+    }
     if (speaks(cur, lang)) continue;
     const family = familyInfo(stage, c[stage].family);
     const browser = stage === "stt" ? "whisper" : browserTtsFallback(lang);
@@ -471,6 +482,7 @@ export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: 
     const to = candidates.find(ready) ?? candidates[0];
     if (!to) { unsupported.push(stage); continue; }
     cfg = chooseVariant(cfg, stage, to);
+    cfg = { ...cfg, [stage]: { ...cfg[stage], displaced: back ?? cur } };
     changes.push({ stage, from: cur, to, needsDownload: !ready(to) });
   }
   return { cfg, changes, unsupported };
@@ -543,7 +555,8 @@ function stageChoice(stage: Stage, raw: Record<string, unknown>, lang: LanguageC
   const saved = [raw.variant, raw.engine].map((x) => variantInfo(typeof x === "string" ? x : undefined)).find((h) => h?.family.stage === stage);
   const family = saved?.family ?? familyInfo(stage, typeof raw.family === "string" ? raw.family : undefined) ?? familyInfo(stage, DEFAULT_PIPELINE_CONFIG[stage].family)!;
   const variant = saved?.variant.id ?? remembered[family.id] ?? defaultVariant(family, lang);
-  return { family: family.id, variant, variants: { ...remembered, [family.id]: variant } };
+  const displaced = typeof raw.displaced === "string" ? variantInfo(raw.displaced) : undefined;
+  return { family: family.id, variant, variants: { ...remembered, [family.id]: variant }, ...(displaced?.family.stage === stage && { displaced: displaced.variant.id }) };
 }
 
 /** Merge an untrusted value (parsed JSON, any saved shape) over the defaults and
