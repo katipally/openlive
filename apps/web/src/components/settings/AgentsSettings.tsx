@@ -219,7 +219,7 @@ function AgentCard({ a }: { a: AgentStatus }) {
     action = <Button variant="ghost" size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Show less" : "Details"}</Button>;
   }
 
-  const eyeLabel = a.hidden ? `Hidden from pickers and History. Show ${a.label}` : `Shown in pickers and History. Hide ${a.label}`;
+  const eyeLabel = a.hidden ? `Hidden from pickers and History, along with its chats. Show ${a.label}` : `Shown in pickers and History. Hide ${a.label}, and its chats in History are hidden too`;
   const detail = [
     a.version ?? (a.installed ? null : "Not installed"),
     a.installed && a.credState === "ready" ? "signed in" : null,
