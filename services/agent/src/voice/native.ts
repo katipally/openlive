@@ -5,7 +5,7 @@ import type { Duplex } from "node:stream";
 import { Worker } from "node:worker_threads";
 import { WebSocketServer } from "ws";
 import { join } from "node:path";
-import { bundledVoicesDir, engineDir, engineInstalled, langCode, nativeEngine, pinInstalledStyles, sherpaConfig, type EngineKind, type EngineVoice, type NativeEngine } from "./native-models.js";
+import { bundledVoicesDir, engineDir, engineInstalled, langCode, nativeEngine, sherpaConfig, type EngineKind, type EngineVoice, type NativeEngine } from "./native-models.js";
 import { accelFor, accelTimeoutMs, benchAudio, BENCH_TEXT, BENCH_TIMEOUT_TEXT, currentDevice, finishBench, markFailed, needsBench, providersFor, skipReason, startBench, type BenchResult } from "./accel.js";
 import { threadsFor, type Provider } from "./device.js";
 import { pcmFromBytes } from "./pcm.js";
@@ -49,7 +49,6 @@ function pool(kind: EngineKind): Pool {
 }
 
 function model(e: NativeEngine): ModelRef {
-  pinInstalledStyles(e);
   if (needsBench(e)) queueBench(e);
   const accel = accelFor(e);
   return { engine: e.id, type: e.type, config: sherpaConfig(e, accel), provider: accel.provider, chunkMs: e.latencyMs };

@@ -9,8 +9,6 @@ import { DATA_DIR } from "@openlive/db";
 import { PHONON_DECODER, PHONON_REPO, PHONON_REVISION, PHONON_TOKENIZER_FILES, PHONON_VARIANTS, PHONON_VOICES, PHONON_VOICE_BYTES, withSidecar } from "@openlive/shared/speech/phonon";
 import { SAMPLE_RATE } from "./pcm.js";
 import type { Accel } from "./accel.js";
-import { flattenKokoroStyles } from "./kokoro-style.js";
-import { log } from "../log.js";
 
 // Native speech engines the user can pick in place of the in-browser models:
 // families of variants, each variant one prebuilt sherpa-onnx archive,
@@ -47,7 +45,6 @@ export interface NativeEngine {
   license: string;
   files: string[]; // relative to the engine dir; all present = installed
   voices?: EngineVoice[];
-  styleRows?: number; // rows per speaker in a sherpa Kokoro voices.bin
   legacyId?: string; // the engine id saved before variants existed
 }
 /** `browser`: the in-browser engine this family runs on this computer, as the
@@ -267,7 +264,7 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
   family("kokoro-native", "tts", "Kokoro (CPU)", [
     {
       id: "kokoro-en-v0_19-int8", type: "kokoro", name: "Kokoro v0.19 (English)", url: tts("kokoro-int8-en-v0_19"), sizeBytes: 103_248_205,
-      quality: "balanced", languages: ["en"], license: "Apache-2.0", files: ["model.int8.onnx", "voices.bin", "tokens.txt", ESPEAK], styleRows: 511,
+      quality: "balanced", languages: ["en"], license: "Apache-2.0", files: ["model.int8.onnx", "voices.bin", "tokens.txt", ESPEAK],
       voices: kokoroVoices("af af_bella af_nicole af_sarah af_sky am_adam am_michael bf_emma bf_isabella bm_george bm_lewis"),
     },
     {
@@ -275,12 +272,12 @@ export const NATIVE_FAMILIES: EngineFamily[] = [
       // ("Hola.", "Hi." on am_adam); the fp32 build below returned none.
       id: "kokoro-multi-v1_0-int8", type: "kokoro", name: "Kokoro v1.0 (multilingual)", url: tts("kokoro-int8-multi-lang-v1_0"), sizeBytes: 132_303_094,
       quality: "balanced", languages: [...new Set(KOKORO_V1_VOICES.map((v) => v.lang!))], license: "Apache-2.0",
-      files: ["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-zh.txt", ESPEAK], voices: KOKORO_V1_VOICES, styleRows: 510,
+      files: ["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-zh.txt", ESPEAK], voices: KOKORO_V1_VOICES,
     },
     {
       id: "kokoro-multi-v1_0", type: "kokoro", name: "Kokoro v1.0 (multilingual, fp32)", url: tts("kokoro-multi-lang-v1_0"), sizeBytes: 349_906_910,
       quality: "best", languages: [...new Set(KOKORO_V1_VOICES.map((v) => v.lang!))], license: "Apache-2.0",
-      files: ["model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-zh.txt", ESPEAK], voices: KOKORO_V1_VOICES, styleRows: 510,
+      files: ["model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-zh.txt", ESPEAK], voices: KOKORO_V1_VOICES,
     },
   ]),
   // The browser's Supertonic (apps/web/src/lib/live/supertonic.ts) from the same
@@ -391,20 +388,6 @@ export const onOrt = (e: NativeEngine) => e.type === "supertonic" || e.type === 
 
 export const engineInstalled = (e: NativeEngine) => e.files.every((f) => existsSync(join(engineDir(e.id), f)));
 
-// sherpa picks a Kokoro voice's style row by phoneme count, so one reply drifts between
-// voice colours; pinning the file is cosmetic, so a file that is not as expected is kept as shipped.
-function pinStyles(e: NativeEngine, dir: string): void {
-  if (!e.styleRows) return;
-  try { flattenKokoroStyles(join(dir, "voices.bin"), e.styleRows); } catch (err) { log.warn("voice", `${e.id}: left its voice styles as shipped:`, err); }
-}
-const pinnedInstalls = new Set<string>();
-/** Once per run, before sherpa reads an engine downloaded by an earlier version. */
-export function pinInstalledStyles(e: NativeEngine): void {
-  if (pinnedInstalls.has(e.id)) return;
-  pinnedInstalls.add(e.id);
-  pinStyles(e, engineDir(e.id));
-}
-
 /** O(files under the dir). */
 export function engineDiskBytes(id: string): number {
   let total = 0;
@@ -494,7 +477,6 @@ export async function downloadEngine(e: NativeEngine, onBytes: (n: number) => vo
     if (e.vocoder) await pipeline(await get(e.vocoder), createWriteStream(join(part, e.vocoder.split("/").pop()!)), { signal });
     const missing = e.files.filter((f) => !existsSync(join(part, f)));
     if (missing.length) throw new Error(`archive is missing ${missing.join(", ")}`);
-    pinStyles(e, part);
     rmSync(dir, { recursive: true, force: true });
     renameSync(part, dir);
   } catch (err) {
