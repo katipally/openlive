@@ -186,7 +186,7 @@ export function Welcome({ onPending }: { onPending: (pending: boolean) => void }
 
 /** Hands-free or push to talk, as two cards that are one radio group. */
 function TalkChoice({ value, pttKey, onPick }: { value: TalkMode; pttKey?: string; onPick: (mode: TalkMode) => void }) {
-  const hold = isDesktop && pttKey ? `Hold ${keyName(pttKey, desktopPlatform)}` : "Hold the Hold to talk button";
+  const hold = isDesktop && pttKey ? `Hold ${keyName(pttKey, desktopPlatform)}` : "Hold the talk button";
   const options: { id: TalkMode; label: string; detail: string }[] = [
     { id: "handsFree", label: "Hands-free", detail: "Just talk. A pause ends what you said." },
     { id: "ptt", label: "Push to talk", detail: `${hold} while you talk. Nothing is heard in between.` },
