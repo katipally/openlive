@@ -3,9 +3,10 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Check, CornerDownLeft, Paperclip, X } from "lucide-react";
+import { ArrowUp, Check, CornerDownLeft, Paperclip, Square, X } from "lucide-react";
 import { agentLabel } from "@openlive/shared";
 import { useLiveStore } from "@/lib/live/liveStore";
+import { canStop } from "@/lib/live/stopReply";
 import { api } from "@/lib/api";
 import { featureUsed } from "@/lib/featureUse";
 import { acceptFiles, composeMessage, filterCommands, promoteCommand, slashQuery, withSkills, type Command } from "@/lib/live/composer";
@@ -48,6 +49,7 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
   const agentCommands = useLiveStore((s) => s.agentMeta?.commands ?? NO_COMMANDS);
   const agent = useLiveStore((s) => s.boundAgent);
   const workspace = useLiveStore((s) => s.boundCwd);
+  const replying = useLiveStore((s) => canStop(s.phase));
   // The same list, and cache, as the Skills subtab in Settings. A failed read only means no skills here.
   const { data: skillList } = useQuery({ queryKey: ["skills", workspace], queryFn: () => api.skills(workspace), retry: 1, staleTime: 30_000 });
   const skills = skillList?.skills;
@@ -258,6 +260,11 @@ export function Composer({ ref, onSent }: { ref?: Ref<ComposerHandle>; onSent: (
             {/* Only while typing: at rest the toolbar is just its buttons. */}
             {note || <span className="hidden @[20rem]:group-focus-within/composer:inline">Enter to send · Shift+Enter for a new line</span>}
           </span>
+          {replying && (
+            <Tooltip label="Stop" keys="Esc">
+              <Button variant="secondary" icon size="sm" aria-label="Stop" onClick={() => useLiveStore.getState().interruptReply?.()}><Square /></Button>
+            </Tooltip>
+          )}
           <Tooltip label="Send (Enter)">
             <Button variant={message || sent ? "primary" : "secondary"} icon size="sm" aria-label={sent ? "Sent" : "Send"} disabled={(!message && !sent) || reading > 0} onClick={send}>
               <Swap id={sent ? "sent" : "send"}>{sent ? <Check /> : <ArrowUp />}</Swap>

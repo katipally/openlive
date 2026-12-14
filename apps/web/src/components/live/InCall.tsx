@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, ScreenShare, ScreenShareOff, ChevronUp, PanelRightOpen, Hand, Square } from "lucide-react";
 import { animate } from "motion/react";
 import { EXIT, GENTLE, useMotionTokens } from "@/lib/motion";
 import { useLiveStore, type LivePhase, type DeviceOpt } from "@/lib/live/liveStore";
@@ -22,6 +22,7 @@ import { TranscriptPanel } from "./TranscriptPanel";
 import { TopBar } from "./TopBar";
 import { DownloadOffer } from "./DownloadOffer";
 import { isTextTarget } from "@/lib/live/keyTargets";
+import { canStop, isStopKey } from "@/lib/live/stopReply";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { cn } from "@/lib/cn";
 import { menuItem, menuLabel, menuPanel, MenuCheck, useMenu, Button, Swap, Tooltip, notice } from "@/components/ui";
@@ -146,6 +147,7 @@ export function InCall(props: InCallProps) {
       if (useUi.getState().settingsOpen || permission || elicitation || document.querySelector('[aria-modal="true"]') || isTextTarget(t)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e") { e.preventDefault(); featureUsed("n_call_shortcut"); handleEnd(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (isStopKey(e, useLiveStore.getState().phase)) { featureUsed("n_call_shortcut"); e.preventDefault(); useLiveStore.getState().interruptReply?.(); return; }
       switch (e.key) {
         case "m": case "M": toggleMute(); break;
         case "c": case "C": void toggleCamera(); break;
@@ -224,6 +226,7 @@ export function InCall(props: InCallProps) {
             <ControlWithMenu on={cameraOn} icon={cameraOn ? Video : VideoOff} label={cameraOn ? "Turn camera off" : "Turn camera on"} keys="C" onClick={() => void toggleCamera()}
               devices={cams} activeId={camId} onPick={setCam} kind="Camera" />
             <IconBtn on={screenOn} label={screenOn ? "Stop sharing screen" : "Share screen"} keys="S" onClick={() => void toggleScreen()} icon={screenOn ? ScreenShareOff : ScreenShare} />
+            {canStop(phase) && <IconBtn on={false} label="Stop" keys="Esc" onClick={() => useLiveStore.getState().interruptReply?.()} icon={Square} />}
             <span aria-hidden className="mx-1 h-6 w-px bg-border-heavy" />
             <EndCallButton onEnd={handleEnd} />
           </div>
