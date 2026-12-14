@@ -356,6 +356,35 @@ describe("lifecycle events", () => {
     expect(again.queue().filter((q) => q.n === "surface_active").map((q) => q.p.surface)).toEqual(["chat", "flow", "dictate", "chat"]);
   });
 
+  describe("voice_stack", () => {
+    const stack = (props: Record<string, unknown>) => ({ t: "track", name: "voice_stack", props });
+    const sent = (r: ReturnType<typeof rig>) => r.queue().filter((q) => q.n === "voice_stack").map((q) => q.p);
+
+    it("takes a renderer's stack once per surface per day, and again the next day", () => {
+      const r = ready();
+      const chat = { surface: "chat", stt_family: "whisper", tts_family: "phonon", vad: "v6", turn_engine: "smart-turn", lang: "en", webgpu: true };
+      for (const m of [chat, chat, { surface: "flow", stt_family: "parakeet", webgpu: false }, { surface: "dictate", stt_family: "moonshine", webgpu: false }]) r.telemetry.handleRendererMessage(stack(m));
+      expect(sent(r)).toMatchObject([chat, { surface: "flow", stt_family: "parakeet" }, { surface: "dictate", stt_family: "moonshine" }]);
+      vi.setSystemTime(DAY_2);
+      r.telemetry.handleRendererMessage(stack(chat));
+      expect(sent(r)).toHaveLength(4);
+    });
+
+    it("drops a value that is not a fixed label, and the whole event when the surface is not one", () => {
+      const r = ready();
+      r.telemetry.handleRendererMessage(stack({ surface: "flow", stt_family: "parakeet-tdt-0.6b-v3", tts_family: "phonon-31m-en", vad: "v7", turn_engine: "smart-turn", brain_model: "claude-sonnet-4-5", accel: "tpu", webgpu: true }));
+      r.telemetry.handleRendererMessage(stack({ surface: "main_window", stt_family: "whisper", webgpu: true }));
+      expect(sent(r)).toEqual([{ surface: "flow", turn_engine: "smart-turn", webgpu: true, app_version: "1.2.3", platform: expect.any(String), arch: expect.any(String), arch_translated: expect.any(Boolean), os_major: expect.any(String) }]);
+    });
+
+    it("sends nothing once sharing is off", async () => {
+      const r = ready();
+      await r.telemetry.setEnabled(false, "settings");
+      r.telemetry.handleRendererMessage(stack({ surface: "chat", stt_family: "whisper", webgpu: true }));
+      expect(sent(r)).toEqual([]);
+    });
+  });
+
   it("puts a quit on disk synchronously, once, with the uptime", async () => {
     const r = ready();
     await flush(90 * 60_000);

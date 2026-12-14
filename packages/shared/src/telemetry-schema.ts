@@ -42,6 +42,8 @@ const ENGINE_FAMILIES = [
   "nemotron", "nemotron-3.5", "parakeet", "moonshine", "canary",
   "pocket", "kitten", "piper", "kokoro-native", "supertonic", "matcha", "phonon", "moss", "voiceprint", "addressee",
 ] as const;
+const VAD_MODELS = ["v6", "v5"] as const;
+const TURN_ENGINES = ["smart-turn", "silence"] as const;
 const ACCEL_PROVIDERS = ["cpu", "coreml", "cuda", "directml", "webgpu"] as const;
 const FAILURE_CODES = [
   "no_provider", "no_accessibility", "secure_input", "offline", "models_missing", "hook_failed",
@@ -218,6 +220,21 @@ const events = {
     props: { surface: en(["chat", "flow", "dictate"]) },
     limit: { perDayPerKey: 1, dayKey: ["surface"] },
   },
+  voice_stack: {
+    props: {
+      surface: en(["chat", "flow", "dictate"]),
+      stt_family: opt(en(STT_FAMILIES)),
+      tts_family: opt(en(TTS_FAMILIES)),
+      vad: opt(en(VAD_MODELS)),
+      turn_engine: opt(en(TURN_ENGINES)),
+      lang: opt(en(LANGUAGES)),
+      ...brain,
+      brain_model: opt(MODEL_FAMILY),
+      accel: opt(en(ACCEL_PROVIDERS)),
+      webgpu: opt(bool),
+    },
+    limit: { perDayPerKey: 1, dayKey: ["surface"] },
+  },
   app_updated: {
     props: { from_version: str(VERSION, 20), to_version: str(VERSION, 20) },
     limit: { perLaunch: 1 },
@@ -328,6 +345,7 @@ const events = {
       latency_ms_p90: opt(LATENCY_MS),
       talk_mode: opt(en(["hands_free", "ptt"])),
       lang: opt(en(LANGUAGES)),
+      stt_family: opt(en(STT_FAMILIES)),
     },
   },
   dictate_failure: {

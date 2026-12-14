@@ -17,9 +17,9 @@ function brainOf(config: FlowConfig) {
   const ready = (b: FlowBrain) => (b.kind === "acp" ? !!b.agentId : api().ready);
   const brain = flowBrain(config, settings);
   const editReady = ready(dictateBrain(config, settings));
-  if (brain.kind === "acp") return { brainReady: !!brain.agentId, brainKind: "acp" as const, brainId: brain.agentId, editReady };
+  if (brain.kind === "acp") return { brainReady: !!brain.agentId, brainKind: "acp" as const, brainId: brain.agentId, brainModel: brain.agentModel, editReady };
   const mode = api();
-  return { brainReady: mode.ready, brainKind: "api" as const, brainId: mode.provider.id, editReady };
+  return { brainReady: mode.ready, brainKind: "api" as const, brainId: mode.provider.id, brainModel: mode.model, editReady };
 }
 
 const failed = (e: unknown) =>

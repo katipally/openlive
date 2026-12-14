@@ -673,11 +673,17 @@ export function withSurfaceVoice(c: PipelineConfig, own: SurfaceVoice | null | u
 let surface: (() => SurfaceVoice | null) | null = null;
 export const setSurfaceVoice = (fn: (() => SurfaceVoice | null) | null): void => { surface = fn; };
 
-export function loadPipelineConfig(): PipelineConfig {
+function sharedConfig(): PipelineConfig {
   const saved = useVoicePrefs.getState().pipeline;
-  const shared = saved ? mergePipelineConfig(saved) : DEFAULT_PIPELINE_CONFIG;
-  return surface ? withSurfaceVoice(shared, surface()) : shared;
+  return saved ? mergePipelineConfig(saved) : DEFAULT_PIPELINE_CONFIG;
 }
+
+export function loadPipelineConfig(): PipelineConfig {
+  return surface ? withSurfaceVoice(sharedConfig(), surface()) : sharedConfig();
+}
+
+/** The config as `own` would run it, whichever surface is open now. */
+export const configFor = (own: SurfaceVoice | null | undefined): PipelineConfig => withSurfaceVoice(sharedConfig(), own);
 
 // The Voice and Speech engine tabs edit this config from several places (speed, engine,
 // cloned voice). Each holds a copy in state; without a change signal one saving
