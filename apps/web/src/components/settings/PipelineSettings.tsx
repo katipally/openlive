@@ -821,14 +821,15 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
   const { pick, ask, gate } = useFamilyPick(cfg, "tts", update);
   const standIn = familyInfo("tts", browserTtsFallback(cfg.language) ?? "")?.name ?? "no voice";
   const [hint, setHint] = usePersistedOpen("hint:phonon", true); // open: still owed
+  const phonon = variantStatus(engines, "phonon-31m-en");
   const tryPhonon = () => { pick(familyInfo("tts", "phonon")!); setHint(false); };
   return (
     <div className="space-y-4">
       <StageHead title="Text-to-speech" desc={scope ? "The engine that speaks replies, on this device. Pick its voice below; the speed is shared. Applies to the next reply."
         : "The engine that speaks replies, on this device. The voice itself and its speed are chosen in Voice. Applies to the next reply."} />
-      {hint && offerPhonon(cfg, engines) && (
+      {hint && phonon && offerPhonon(cfg, engines) && (
         <Notice tone="info" role="status" className="max-w-xl items-center">
-          <span className="min-w-0 flex-1">Try Phonon, a new English voice (about {mb(variantStatus(engines, "phonon-31m-en")!.sizeBytes)})</span>
+          <span className="min-w-0 flex-1">Try Phonon, a new English voice{!phonon.installed && ` (about ${mb(phonon.sizeBytes)})`}</span>
           <Button variant="ghost" size="sm" onClick={tryPhonon}>Try it</Button>
           <Tooltip label="Dismiss"><Button variant="ghost" size="sm" icon onClick={() => setHint(false)} aria-label="Dismiss"><X /></Button></Tooltip>
         </Notice>
