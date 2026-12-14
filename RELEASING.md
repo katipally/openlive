@@ -17,8 +17,12 @@ Mac signing runs when these repo secrets are set:
 `APPLE_TEAM_ID`. Details in [`apps/desktop/README.md`](apps/desktop/README.md).
 
 Known limitation: the Windows installer is unsigned (the repo has no code-signing
-certificate), so users see a SmartScreen warning. The mac `.dmg` is not signed
-itself; the app inside it is signed and notarized.
+certificate), so users see a SmartScreen warning.
+
+The mac `.dmg` is signed, notarized and stapled after electron-builder uploads it, on top
+of the app inside it being signed and notarized. That changes the DMG's bytes, so the same step rewrites its entry in `latest-mac.yml` and its
+blockmap, and the publish job refuses to go live if any `latest*.yml` disagrees with
+the uploaded files (`apps/desktop/scripts/sync-update-feed.cjs`).
 
 ## Auto-update
 
