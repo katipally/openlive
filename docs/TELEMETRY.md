@@ -186,6 +186,26 @@ Limit: at most 1 per day for each `surface`.
 | --- | --- | --- | --- |
 | `surface` | Which feature you started using: `chat` is a call in the window. | `chat`, `flow`, `dictate` | always |
 
+### `voice_stack`
+
+The first time each day that you use Chat, Flow or Dictate, sent when that use starts: which speech engine families, voice activity model and turn-taking engine that feature runs on, plus your language, whether WebGPU is available, and where the native speech engine runs (CPU or which GPU backend). Flow and Dictate report their own engines when you gave them their own, and the shared ones otherwise. Never the model, variant, size or voice, and never the model id of the brain.
+
+Limit: at most 1 per day for each `surface`.
+
+| Property | Meaning | Values | Sent |
+| --- | --- | --- | --- |
+| `surface` | Which feature this describes: `chat` is a call in the window. | `chat`, `flow`, `dictate` | always |
+| `stt_family` | The speech-to-text engine family in use. Never the variant or a voice. | one of the [speech-to-text families](#speech-to-text-families) | sometimes |
+| `tts_family` | The text-to-speech engine family in use. Never the variant or a voice. Dictate does not speak, so it sends none. | one of the [text-to-speech families](#text-to-speech-families) | sometimes |
+| `vad` | The voice activity model that hears when you start and stop talking. | `v6`, `v5` | sometimes |
+| `turn_engine` | How the end of your turn is judged: by meaning (`smart-turn`) or by a silence timeout (`silence`). | `smart-turn`, `silence` | sometimes |
+| `lang` | The session language. | one of the [languages](#languages) | sometimes |
+| `brain_kind` | Whether the brain is a model provider you set up or a coding agent. Dictate sends none. | `api`, `acp` | sometimes |
+| `brain_id` | Which provider or coding agent. | one of the [provider ids](#provider-ids) or [coding agent ids](#coding-agent-ids) | sometimes |
+| `brain_model` | The family of the model the brain is set to. Never the model id or version. | one of the [model families](#model-families) | sometimes |
+| `accel` | The backend the native speech engine in use runs on: the speech-to-text engine if it is native, else the text-to-speech one. Sent only when that engine is installed and measured. | one of the [acceleration providers](#acceleration-providers) | sometimes |
+| `webgpu` | Whether WebGPU was available for the on-device voice models. | true or false | sometimes |
+
 ### `app_updated`
 
 At launch, when the app version differs from the one that ran last. In practice, once after an update.
@@ -387,6 +407,7 @@ Limit: none.
 | `latency_ms_p90` | The same, at the 90th percentile. | whole number, 0 to 30000, rounded to 50 | sometimes |
 | `talk_mode` | How you talk: hands-free or push to talk. | `hands_free`, `ptt` | sometimes |
 | `lang` | The session language. | one of the [languages](#languages) | sometimes |
+| `stt_family` | The speech-to-text engine family Dictate heard with. Never the variant or a voice. | one of the [speech-to-text families](#speech-to-text-families) | sometimes |
 
 ## Error and crash events
 

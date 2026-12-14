@@ -116,7 +116,7 @@ const KNOWN_FILES = ["once.json", "window-state.json", "appearance.json", path.j
 // Who may send what. A process can only report events that are its own.
 const RENDERER_EVENTS = new Set([
   "flow_failure_card", "onboarding_step", "setting_changed", "agent_action_result", "lobby_blocked",
-  "voice_models_result", "renderer_error", "dictate_session", "dictate_failure", "capability_changed",
+  "voice_models_result", "renderer_error", "dictate_session", "dictate_failure", "capability_changed", "voice_stack",
 ]);
 const RENDERER_SCOPES = new Set(["flow_owner", "call_renderer"]);
 const AGENT_EVENTS = new Set([

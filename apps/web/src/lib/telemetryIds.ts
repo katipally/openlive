@@ -10,3 +10,6 @@ export const sttFamilyOf = member(events.voice_models_result.props.stt_family.va
 export const ttsFamilyOf = member(events.voice_models_result.props.tts_family.values);
 export const failureCodeOf = member(events.flow_failure_card.props.code.values);
 export const languageOf = member(events.call_session.props.lang.values);
+export const vadOf = member(events.voice_stack.props.vad.values);
+export const turnEngineOf = member(events.voice_stack.props.turn_engine.values);
+export const accelOf = member(events.voice_stack.props.accel.values);
