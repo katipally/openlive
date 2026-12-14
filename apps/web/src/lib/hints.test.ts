@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/uiStore", () => ({ useUi: { getState: () => ({ openSettingsTab: () => {} }) } }));
 
-import { selectHints, type HintInputs } from "./hints";
+import { selectHints, showsChip, type HintInputs } from "./hints";
 
 const base: HintInputs = { phase: "idle", active: false, boundAgent: null, agentMeta: null };
 const hint = (over: Partial<HintInputs>) => selectHints({ ...base, ...over })[0];
@@ -36,5 +36,13 @@ describe("error hints", () => {
     expect(hint({ error: "Please sign in first" })?.id).toBe("err-agent");
     expect(hint({ error: "Pick a project folder for Codex" })?.id).toBe("err-folder");
     expect(hint({ error: "Something else" })?.id).toBe("err");
+  });
+});
+
+describe("which errors get a chip", () => {
+  it("only one with a fix; a bare error is left to the call's banner", () => {
+    expect(showsChip(hint({ error: "Codex is not installed" }))).toBe(true);
+    expect(showsChip(hint({ error: "Something else" }))).toBe(false);
+    expect(showsChip(hint({ error: "Pick a project folder", errorCode: "agent_no_folder" }))).toBe(false);
   });
 });

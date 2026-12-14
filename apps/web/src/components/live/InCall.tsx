@@ -11,6 +11,7 @@ import { agreeToDownload, declineDownload, downloadAsk, onDownloadAsk } from "@/
 import { captionWords, wordsHeard } from "@openlive/shared/speech/timing";
 import { useUi } from "@/lib/uiStore";
 import { featureUsed } from "@/lib/featureUse";
+import { selectHints, showsChip } from "@/lib/hints";
 import { Orb } from "./Orb";
 import { CameraPiP } from "./CameraPiP";
 import { ScreenTile } from "./ScreenTile";
@@ -58,6 +59,8 @@ export function InCall(props: InCallProps) {
   const { ptt, mics, cams, micId, camId } = useLiveStore(useShallow((s) => ({
     ptt: s.talk.mode === "ptt", mics: s.mics, cams: s.cams, micId: s.micId, camId: s.camId,
   })));
+  // An error with a fix is the chip above the dock; the banner carries the rest, so none shows twice.
+  const chipHasError = useLiveStore((s) => selectHints({ phase: s.phase, active: s.active, boundAgent: s.boundAgent, agentMeta: s.agentMeta, error: s.error, errorCode: s.errorCode }).some(showsChip));
   const root = useRef<HTMLDivElement>(null);
   const sharing = cameraOn || screenOn; // orb shrinks into the bar while a visual source is on
 
@@ -183,7 +186,7 @@ export function InCall(props: InCallProps) {
           {screenOn && <ScreenTile stream={screenStream} />}
 
           <div className="absolute inset-x-0 top-3 z-20 mx-auto flex w-fit max-w-[min(28rem,calc(100%-7rem))] flex-col gap-2">
-            {error && <p role="alert" className={notice("danger")}>{error}</p>}
+            {error && !chipHasError && <p role="alert" className={notice("danger")}>{error}</p>}
             <CallDownloadAsk />
           </div>
 

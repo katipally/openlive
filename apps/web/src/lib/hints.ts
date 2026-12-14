@@ -40,6 +40,9 @@ function errorHint(error: string, code: ErrorClass | undefined, agent: boolean):
   return { id: "err", text: error };
 }
 
+/** Whether a hint earns its chip: an error with a fix. A bare one is the call's top banner already. */
+export const showsChip = (h: Hint): boolean => !h.id.startsWith("err") || !!h.action;
+
 /** At most ONE hint (error recovery only). Pure — callers pass store state in. */
 export function selectHints(s: HintInputs): Hint[] {
   const out: Hint[] = [];
