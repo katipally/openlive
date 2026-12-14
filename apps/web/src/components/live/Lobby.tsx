@@ -17,6 +17,7 @@ import { useNativeEngines, useEngineJobs, variantStatus, downloadEngine, NoticeD
 import type { AgentId } from "@/lib/live/liveClient";
 import { CameraPreview, MicMeter, DownloadProgress, DeviceSelect } from "./LiveStage";
 import { ModelQuickPick } from "./ModelQuickPick";
+import { PhononMoved } from "./PhononMoved";
 import { AgentQuickPick, agentLabel } from "./AgentControls";
 import { Section, Field, Picker, AutoControl, ThinkNote, THINK_HINT, HowItRuns, SwitchField } from "./SetupControls";
 import { agentSummary, optLabel, switchValues } from "@/lib/live/howItRuns";
@@ -280,6 +281,8 @@ export function Lobby(props: LobbyProps) {
               Running voice on CPU. WebGPU isn&apos;t available, so responses will be slower.
             </p>
           )}
+
+          <PhononMoved />
 
           <CameraPreview camId={camId} onGranted={refreshDevices} />
 

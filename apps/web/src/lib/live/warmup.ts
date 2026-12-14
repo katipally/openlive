@@ -1,7 +1,7 @@
 "use client";
 
 import { listNativeEngines, loadModels, modelsCached, modelsReady, probeWebGPU } from "./models";
-import { DEFAULT_PIPELINE_CONFIG, chooseFamily, nativeFirst, seedPipelineEngines } from "./pipelineConfig";
+import { DEFAULT_PIPELINE_CONFIG, chooseFamily, movePhononDefault, nativeFirst, seedPipelineEngines } from "./pipelineConfig";
 import { useVoicePrefs } from "../prefs";
 import { log } from "@/lib/log";
 
@@ -19,7 +19,16 @@ export function warmupOnLaunch(): void {
   if (window.location.pathname === "/flow") return;
   warmed = true;
   // Let first paint + hydration settle before grabbing CPU/GPU for shaders.
-  setTimeout(() => { void seedNativeDefaults().finally(run); warmOcr(); }, 1500);
+  setTimeout(() => { void moveToPhonon().then(seedNativeDefaults).finally(run); warmOcr(); }, 1500);
+}
+
+// Phonon is the English default for everyone: a saved English Kokoro moves to it
+// once (movePhononDefault). The agent is asked only when there is something to move.
+async function moveToPhonon(): Promise<void> {
+  try {
+    movePhononDefault(null);
+    if (!useVoicePrefs.getState().phonon) movePhononDefault(await listNativeEngines(AbortSignal.timeout(3000)));
+  } catch (e) { log.debug("warmup", "phonon move waits for the agent:", e); }
 }
 
 // A machine with no usable WebGPU runs the browser models on WASM, ~10x slower

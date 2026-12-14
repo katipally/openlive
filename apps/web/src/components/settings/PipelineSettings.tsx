@@ -9,7 +9,7 @@ import {
   loadPipelineConfig, savePipelineConfig, onPipelineConfig, WHISPER_SIZES, VAD_MODELS, VOICEPRINT_ENGINE, type VoiceprintMode, ADDRESSEE_ENGINE, type SideTalk, TURN_ENGINES, TTS_FAMILIES, STT_FAMILIES, isNativeVariant,
   TURN_PRESETS, activeTurnPreset, chooseFamily, chooseVariant, familyInfo, browserTtsFallback,
   DEFAULT_PIPELINE_CONFIG, type PipelineConfig, type Stage, type EngineFamilyInfo, CURATED_LANGUAGES, languageSupport, pickCompatible,
-  familyVariant, isRestricted, permitted, offerPhonon,
+  familyVariant, isRestricted, permitted,
 } from "@/lib/live/pipelineConfig";
 import { languageLabel, languagesNote, licenseTag, variantGroups, engineName, switchNotice, missingEngines, slowHere } from "@/lib/live/engineMenu";
 import type { LanguageCode } from "@openlive/shared";
@@ -28,7 +28,6 @@ import { compileLexicon } from "@openlive/shared/speech/lexicon";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { toast } from "@/lib/toast";
-import { usePersistedOpen } from "@/lib/disclosure";
 import { LinkRow, useSettingsNav } from "./nav";
 import { StatusDot } from "./common";
 import { aboutSize, engineBytes, listed, planModels, sizeLabel, type DownloadPlan } from "@/lib/live/weights";
@@ -828,20 +827,10 @@ export function TtsStage({ cfg, update, scope }: { cfg: PipelineConfig; update: 
   // the new engine's default, which Voice then shows.
   const { pick, ask, gate } = useFamilyPick(cfg, "tts", update);
   const standIn = familyInfo("tts", browserTtsFallback(cfg.language) ?? "")?.name ?? "no voice";
-  const [hint, setHint] = usePersistedOpen("hint:phonon", true); // open: still owed
-  const phonon = variantStatus(engines, "phonon-31m-en");
-  const tryPhonon = () => { pick(familyInfo("tts", "phonon")!); setHint(false); };
   return (
     <div className="space-y-4">
       <StageHead title="Text-to-speech" desc={scope ? "The engine that speaks replies, on this device. Pick its voice below; the speed is shared. Applies to the next reply."
         : "The engine that speaks replies, on this device. The voice itself and its speed are chosen in Voice. Applies to the next reply."} />
-      {hint && phonon && offerPhonon(cfg, engines) && (
-        <Notice tone="info" role="status" className="max-w-xl items-center">
-          <span className="min-w-0 flex-1">Try Phonon, a new English voice{!phonon.installed && ` (about ${mb(phonon.sizeBytes)})`}</span>
-          <Button variant="ghost" size="sm" onClick={tryPhonon}>Try it</Button>
-          <Tooltip label="Dismiss"><Button variant="ghost" size="sm" icon onClick={() => setHint(false)} aria-label="Dismiss"><X /></Button></Tooltip>
-        </Notice>
-      )}
       <div className={ENGINE_GRID}>
         {TTS_FAMILIES.map((e) => {
           const variant = familyVariant(cfg, "tts", e);

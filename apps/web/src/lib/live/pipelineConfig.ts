@@ -384,10 +384,45 @@ export const LANGUAGE_DEFAULTS: Record<LanguageCode, Record<Stage, string>> = {
   ar: { stt: "nemotron-3.5-160ms-int8", tts: "supertonic" },
 };
 
-/** Whether the settings offer Phonon once: an English session on Kokoro, on a
- *  computer whose agent (`catalog`) can run it. A saved engine is never moved to it. Pure. */
-export const offerPhonon = (c: PipelineConfig, catalog?: NativeCatalog): boolean =>
-  c.language === "en" && c.tts.family === "kokoro" && !!catalog?.some((f) => f.variants.some((v) => v.id === "phonon-31m-en" && v.runnable !== false));
+const PHONON = "phonon-31m-en";
+const speaksKokoro = (c: PipelineConfig) => c.tts.family === "kokoro" || c.tts.family === "kokoro-native";
+
+/** Once per home, an English session on Kokoro moves to Phonon, the English
+ *  default, and keeps the voice it left (`phonon.was`) for the notice that
+ *  offers it back. Every other saved config is decided on the spot (a language
+ *  or engine the person chose stays), and so is a computer whose agent says it
+ *  cannot run Phonon. Only an agent that has not answered, or does not list
+ *  Phonon, leaves it for the next launch (`catalog` null). A pick made after
+ *  the move is never undone: the marker stays. O(variants). */
+export function movePhononDefault(catalog: NativeCatalog | null): void {
+  const { pipeline, phonon } = useVoicePrefs.getState();
+  if (phonon) return;
+  const decided = (): void => { useVoicePrefs.setState({ phonon: {} }); };
+  if (!pipeline) return decided();
+  const c = mergePipelineConfig(pipeline);
+  if (c.language !== "en" || !speaksKokoro(c)) return decided();
+  const status = catalog?.flatMap((f) => f.variants).find((v) => v.id === PHONON);
+  if (!status) return;
+  if (status.runnable === false) return decided();
+  const { tts } = chooseVariant(c, "tts", PHONON);
+  // Only the engine fields change, so the rest of what was saved keeps following the defaults.
+  useVoicePrefs.setState({
+    phonon: { was: { variant: c.tts.variant, voice: c.tts.voice } },
+    pipeline: { ...pipeline, tts: { ...obj(pipeline.tts), family: tts.family, variant: tts.variant, variants: tts.variants, voice: tts.voice, displaced: undefined } },
+  });
+  settled();
+}
+
+/** Put the voice `movePhononDefault` left back, variant and voice as they were, and close its notice. */
+export function backToKokoro(): void {
+  const { pipeline, phonon } = useVoicePrefs.getState();
+  const was = phonon?.was;
+  if (was && pipeline) {
+    const back = chooseVariant(mergePipelineConfig(pipeline), "tts", was.variant);
+    savePipelineConfig({ ...back, tts: { ...back.tts, voice: was.voice } });
+  }
+  useVoicePrefs.setState({ phonon: {} });
+}
 
 /** The in-browser voice that stands in for a failed native or cloned one in
  *  `lang`, or null when none speaks it. Pure. */
@@ -669,6 +704,10 @@ export function seedPipelineEngines(c: PipelineConfig): void {
     stt: { family: stt.family, variant: stt.variant, variants: stt.variants },
     tts: { family: tts.family, variant: tts.variant, variants: tts.variants, voice: tts.voice },
   } });
+  settled();
+}
+
+function settled(): void {
   const merged = loadPipelineConfig();
   for (const fn of listeners) fn(merged, true);
 }
