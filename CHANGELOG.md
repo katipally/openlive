@@ -6,8 +6,19 @@ Releases before 0.1.9 predate this file — see the
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
 ### Added
-- **Daily voice setup telemetry.** Once a day per feature (Chat, Flow, Dictate): the speech engine family, voice activity model, turn-taking engine, language, WebGPU availability and native engine backend (CPU or GPU) in use, as fixed labels with no model, variant or voice; Dictate sessions now carry their speech engine family.
+- **Daily voice setup telemetry.** The first time each day you use Chat, Flow or Dictate, OpenLive sends one `voice_stack` event for that feature, only while usage sharing is on and nothing is fetched while it is off. It carries the speech engine family, the voice activity model, the turn-taking engine, your language, whether WebGPU is available, whether the native engine runs on CPU or a GPU backend, and which provider or coding agent and model family the feature thinks with. Dictate does not speak or think, so it sends no voice or brain. It never carries a model, variant, voice or model id. The fields are listed in `docs/TELEMETRY.md` and `docs/PRIVACY.md`.
+- **Dictate sessions report their speech engine family.** The existing `dictate_session` event gains `stt_family`, the same fixed label as above.
+
+### Changed
+- **The macOS DMG is signed and notarized.** The release signs the DMG with a secure timestamp, has Apple notarize it, staples the ticket and rewrites its update feed entry to match. If signing or notarization fails, the release ships the same unsigned DMG as before instead of failing.
+- **Release update feeds are checked before publishing.** The release compares each `latest*.yml` size and sha512 with the uploaded files while still a draft, and stops if any entry does not match. A tag pushed twice no longer rebuilds an already published release.
+- **CI action pins are kept in sync** between the workflows and the shared setup action, and Dependabot now watches the setup action too.
+
+### Fixed
+- **A flaky Windows test.** The 20,000-session History test now writes its fixtures in parallel and checks how many files are opened instead of how long it takes, so a slow runner no longer fails it.
 
 ## [0.5.0] - 2026-12-13
 
