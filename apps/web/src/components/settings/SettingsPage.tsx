@@ -261,8 +261,10 @@ export function SettingsPage() {
         {/* side nav: the way back first, then the sections. Esc and ⌘[ go back too
             (focus trap + history). */}
         <motion.nav layoutScroll aria-label="Settings sections" data-tour="settings-nav"
-          className={cn("w-[14.75rem] shrink-0 space-y-1 overflow-y-auto overscroll-contain p-3", rail && "@max-3xl/settings:w-auto @max-3xl/settings:p-2")}>
-          <Tooltip label={`Back to ${origin}`} keys="Esc" truncated className="sticky top-0 z-10 mb-2 flex w-full">
+          className={cn("w-[14.75rem] shrink-0 space-y-1 overflow-y-auto overscroll-contain p-3 pt-0", rail && "@max-3xl/settings:w-auto @max-3xl/settings:p-2 @max-3xl/settings:pt-0")}>
+          {/* One opaque pinned block, its top padding included, so nothing scrolls into a gap above or between the two. */}
+          <div className={cn("sticky top-0 z-10 -mx-3 bg-background px-3 pt-3", rail && "@max-3xl/settings:-mx-2 @max-3xl/settings:px-2 @max-3xl/settings:pt-2")}>
+          <Tooltip label={`Back to ${origin}`} keys="Esc" truncated className="mb-2 flex w-full">
             <button type="button" onClick={requestClose} aria-label={`Back to ${origin}`}
               className="flex w-full items-center gap-2 rounded-xl bg-background px-3 py-2 text-left text-body font-medium text-muted-foreground transition hover:bg-foreground/[0.04] hover:text-foreground">
               <ChevronLeft className="size-4 shrink-0" aria-hidden />
@@ -278,6 +280,7 @@ export function SettingsPage() {
             aria-activedescendant={current ? `${listId}-${results.indexOf(current)}` : undefined}
             autoComplete="off" spellCheck={false}
             className={cn("mb-2", rail && "@max-3xl/settings:[&_input]:w-0 @max-3xl/settings:[&_input]:flex-none")} />
+          </div>
           {query.trim() ? (
             results.length ? (
               <div id={listId} role="listbox" aria-label="Matching settings">
