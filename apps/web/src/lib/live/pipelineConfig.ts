@@ -447,7 +447,8 @@ export interface EngineChange { stage: Stage; from: string; to: string; needsDow
  * that can, and what was swapped (for the notice). The user's place is kept:
  * another variant of the same family first, then (from a browser engine) the
  * browser, or (from a native one) the language's recommended engine, then the
- * other; with the agent's `catalog`, only downloaded native engines, and a
+ * other (any variant of the recommended engine's family counts); with the
+ * agent's `catalog`, only downloaded native engines, and a
  * download only when nothing downloaded speaks it (`needsDownload`); a
  * restricted engine only when the user allowed those.
  * An engine an earlier switch displaced comes back, whatever it was swapped
@@ -474,9 +475,11 @@ export function pickCompatible(c: PipelineConfig, lang: LanguageCode, catalog?: 
     const recommended = LANGUAGE_DEFAULTS[lang][stage];
     // Phonon is the default, not a pick: leaving English lands where Kokoro in the browser did.
     const fromNative = isNativeVariant(cur) && family?.id !== "phonon";
+    // An installed sibling of the recommended engine beats a browser model that needs a download.
+    const recommendedFamily = [recommended, ...(variantInfo(recommended)?.family.variants.map((v) => v.id) ?? [])];
     const candidates = [
       ...(family ? [defaultVariant(family, lang, c.allowRestricted), ...family.variants.map((v) => v.id)] : []),
-      ...(fromNative ? [recommended, browser] : [browser, recommended]),
+      ...(fromNative ? [...recommendedFamily, browser] : [browser, ...recommendedFamily]),
       ...FAMILIES[stage].filter((f) => f.native).flatMap((f) => f.variants.map((v) => v.id)),
     ].filter((id): id is string => !!id && speaks(id, lang) && permitted(c, id));
     const to = candidates.find(ready) ?? candidates[0];
