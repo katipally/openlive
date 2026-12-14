@@ -260,10 +260,10 @@ export function SettingsPage() {
       <div className="@container/settings flex min-h-0 flex-1">
         {/* side nav: the way back first, then the sections. Esc and ⌘[ go back too
             (focus trap + history). */}
-        <motion.nav layoutScroll aria-label="Settings sections" data-tour="settings-nav"
-          className={cn("w-[14.75rem] shrink-0 space-y-1 overflow-y-auto overscroll-contain p-3 pt-0", rail && "@max-3xl/settings:w-auto @max-3xl/settings:p-2 @max-3xl/settings:pt-0")}>
-          {/* One opaque pinned block, its top padding included, so nothing scrolls into a gap above or between the two. */}
-          <div className={cn("sticky top-0 z-10 -mx-3 bg-popover surface-blur px-3 pt-3", rail && "@max-3xl/settings:-mx-2 @max-3xl/settings:px-2 @max-3xl/settings:pt-2")}>
+        <nav aria-label="Settings sections" data-tour="settings-nav"
+          className={cn("flex w-[14.75rem] shrink-0 flex-col", rail && "@max-3xl/settings:w-auto")}>
+          {/* Back and search sit outside the scrolling list, on the sidebar's own surface, so rows never pass under them. */}
+          <div className={cn("shrink-0 px-3 pt-3", rail && "@max-3xl/settings:px-2 @max-3xl/settings:pt-2")}>
           <Tooltip label={`Back to ${origin}`} keys="Esc" truncated className="mb-2 flex w-full">
             <button type="button" onClick={requestClose} aria-label={`Back to ${origin}`}
               className="flex w-full items-center gap-2 rounded-xl bg-background px-3 py-2 text-left text-body font-medium text-muted-foreground transition hover:bg-foreground/[0.04] hover:text-foreground">
@@ -281,6 +281,8 @@ export function SettingsPage() {
             autoComplete="off" spellCheck={false}
             className={cn("mb-2", rail && "@max-3xl/settings:[&_input]:w-0 @max-3xl/settings:[&_input]:flex-none")} />
           </div>
+          <motion.div layoutScroll
+            className={cn("min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2 [mask-image:linear-gradient(to_bottom,transparent,#000_0.5rem)]", rail && "@max-3xl/settings:px-2 @max-3xl/settings:pb-2")}>
           {query.trim() ? (
             results.length ? (
               <div id={listId} role="listbox" aria-label="Matching settings">
@@ -330,7 +332,8 @@ export function SettingsPage() {
               </Fragment>
             );
           })}
-        </motion.nav>
+          </motion.div>
+        </nav>
 
         {/* Content: a centered readable column. It runs up under the title bar
             (-mt-14 and pt-14 are that bar's h-14) and fades there, so what scrolls
