@@ -85,10 +85,10 @@ export const CURATED_LANGUAGES: { code: LanguageCode; name: string; native: stri
 // Defaults are tuned for modest devices; the bigger models are opt-in for machines
 // that can carry them (WebGPU only — WASM always runs tiny regardless).
 export const WHISPER_SIZES: { id: WhisperSize; name: string }[] = [
-  { id: "tiny", name: "Tiny: fastest, least accurate (~120 MB)" },
-  { id: "base", name: "Base: balanced, default (~290 MB)" },
-  { id: "small", name: "Small: more accurate, heavier (~950 MB)" },
-  { id: "large-v3-turbo", name: "Large v3 Turbo: best accuracy, multilingual (~1.6 GB)" },
+  { id: "tiny", name: "Tiny: fastest, least accurate" },
+  { id: "base", name: "Base: balanced, default" },
+  { id: "small", name: "Small: more accurate, heavier" },
+  { id: "large-v3-turbo", name: "Large v3 Turbo: best accuracy, multilingual" },
 ];
 // vad-web ships Silero v6.2 as "v6"; same network and frame size as v5, only
 // retrained weights, so v5 stays selectable for A/B on hardware where v6 misbehaves.

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mergePipelineConfig, whisperCheckpoint, WHISPER_SIZE_IDS } from "./pipelineConfig";
-import { aboutSize, KOKORO_REPO, listed, missingWeights, planModels, revisionOf, voiceModels, weightFiles } from "./weights";
+import { aboutSize, engineBytes, KOKORO_REPO, listed, missingWeights, planModels, revisionOf, sizeLabel, voiceModels, weightFiles } from "./weights";
 
 const cfg = (stt: string, tts: string, whisperSize = "base", language = "en") =>
   mergePipelineConfig({ language, stt: { engine: stt, whisperSize }, tts: { engine: tts } });
@@ -59,6 +59,31 @@ describe("the offer's words", () => {
     expect(aboutSize(400_000)).toBe("about 1 MB");
     expect(aboutSize(1_644_000_000)).toBe("about 1.6 GB");
     expect(aboutSize(null)).toBeNull();
+  });
+});
+
+describe("engine sizes", () => {
+  it("reads each browser engine by the files the download plan fetches", async () => {
+    const sizes: Record<string, number> = {
+      "onnx/encoder_model.onnx": 30e6, "onnx/decoder_model_merged.onnx": 120e6, "onnx/model.onnx": 326e6,
+      "onnx/encoder_model_quantized.onnx": 10e6, "onnx/decoder_model_merged_quantized.onnx": 30e6,
+    };
+    const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const dir = String(url).split("/tree/")[1]!.split("/").slice(1).join("/");
+      return Response.json(Object.entries(sizes).filter(([p]) => p.startsWith(`${dir}/`)).map(([path, size]) => ({ path, size })));
+    });
+    try {
+      const gpu = await engineBytes("en", "webgpu");
+      expect(gpu.whisper.tiny).toBe(150e6);
+      expect(gpu.kokoro).toBe(326e6);
+      expect(gpu.supertonic).toBeNull();
+      expect((await engineBytes("en", "wasm")).kokoro).toBeNull();
+    } finally { fetched.mockRestore(); }
+  });
+
+  it("labels a size without a prefix", () => {
+    expect(sizeLabel(151_400_000)).toBe("151 MB");
+    expect(sizeLabel(null)).toBeNull();
   });
 });
 
