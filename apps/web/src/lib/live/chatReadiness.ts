@@ -10,7 +10,7 @@ import { useUi } from "@/lib/uiStore";
 import { useVoicePrefs } from "@/lib/prefs";
 import { desktopPlatform } from "@/lib/platform";
 import { modelsCached, modelsCachedSettled, voiceDownloadPlan } from "./models";
-import { loadPipelineConfig } from "./pipelineConfig";
+import { isNativeVariant, loadPipelineConfig } from "./pipelineConfig";
 import { aboutSize, voiceModels } from "./weights";
 import { missingEngineRows, offerBytes } from "./engineMenu";
 import { useDefaultAgentPending } from "@/components/settings/WhoAnswers";
@@ -74,13 +74,16 @@ export function useChatReadiness(): ChatReadiness {
     : !agent && !choice.loading && !choice.usable ? "key" : null;
   // The size is asked of the hub only when the download is what the chip would say.
   const { data: plan, isError: planFailed } = useQuery({ queryKey: ["voice-download-plan", engines], queryFn: () => voiceDownloadPlan(true, cfg), enabled: settled && !cached && !first, staleTime: 60_000 });
-  const models = voiceModels(settled, cached, plan, planFailed);
-  const reading = defaultPending || choice.loading || (!!agent && agentsLoading) || models === "reading";
+  // Start asks for the agent's native engines too, so a missing one is a gap as well.
+  const { data: nativeEngines, isLoading: enginesLoading } = useNativeEngines();
+  const engineRows = missingEngineRows(cfg, nativeEngines);
+  const weights = voiceModels(settled, cached, plan, planFailed);
+  const models = engineRows.length ? "missing" : weights;
+  const reading = defaultPending || choice.loading || (!!agent && agentsLoading) || models === "reading" || (enginesLoading && (isNativeVariant(cfg.stt.variant) || isNativeVariant(cfg.tts.variant)));
   const gap: ChatGap | null = first
     ?? (reading ? null : models === "missing" ? "models" : micRefused ? "mic" : null);
-  const { data: nativeEngines } = useNativeEngines();
   // The same total Start's offer asks for: the browser weights plus the engines the agent downloads.
-  const size = aboutSize(offerBytes(plan?.bytes, missingEngineRows(cfg, nativeEngines)));
+  const size = aboutSize(offerBytes(cached ? 0 : plan?.bytes, engineRows));
 
   switch (gap) {
     case "agent_install": return { gap, loading: false, label: `Install ${name}`, tip: `Chat answers with ${name}, which isn't installed yet`, fix: () => open("agents") };
