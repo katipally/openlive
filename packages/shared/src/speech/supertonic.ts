@@ -47,6 +47,7 @@ export function preprocess(text: string, lang: string): string {
   text = text.normalize("NFKD")
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}]+/gu, "")
     .replace(/[–‑—]/g, "-").replace(/_/g, " ")
+    .replace(/؛/g, ",").replace(/٫/g, ".").replace(/٬/g, "")
     .replace(/[“”]/g, '"').replace(/[‘’ʼ´`]/g, "'")
     .replace(/[[\]|/#→←]/g, " ")
     .replace(/[♥☆♡©\\]/g, "")
@@ -55,6 +56,12 @@ export function preprocess(text: string, lang: string): string {
     .replace(/\s+/g, " ").trim();
   if (!/[.!?;:,'")\]}…。」』】〉》›»]$/.test(text)) text += ".";
   return `<${lang}>${text}</${lang}>`;
+}
+
+// The indexer has no entry for some characters (it holds -1); the model gets
+// ids only for the ones it knows.
+export function textIds(processed: string, indexer: readonly number[]): bigint[] {
+  return [...processed].flatMap((c) => { const id = indexer[c.codePointAt(0)!]; return id === undefined || id < 0 ? [] : [BigInt(id)]; });
 }
 
 // The initial latent is the only randomness in synthesis. Drawn fresh for every
@@ -122,22 +129,18 @@ export class Supertonic {
     const processed = preprocess(text, lang);
 
     // text ids + mask
-    const ids = new BigInt64Array(processed.length);
-    for (let i = 0; i < processed.length; i++) {
-      const cp = processed.codePointAt(i)!;
-      ids[i] = BigInt(cp < this.indexer.length ? this.indexer[cp]! : -1);
-    }
-    const textIds = new Tensor("int64", ids, [1, processed.length]);
-    const textMask = new Tensor("float32", new Float32Array(processed.length).fill(1), [1, 1, processed.length]);
+    const ids = BigInt64Array.from(textIds(processed, this.indexer));
+    const textIdsTensor = new Tensor("int64", ids, [1, ids.length]);
+    const textMask = new Tensor("float32", new Float32Array(ids.length).fill(1), [1, 1, ids.length]);
 
     // duration (reference applies a 1.05 base speed)
-    const dpOut = await this.dp.run({ text_ids: textIds, style_dp: style.dp, text_mask: textMask });
+    const dpOut = await this.dp.run({ text_ids: textIdsTensor, style_dp: style.dp, text_mask: textMask });
     const predicted = ((dpOut.duration!.data as Float32Array)[0]!) / 1.05;
     const stretch = Math.min(MAX_STRETCH, Math.max(1, 1 + SHORT_STRETCH * Math.log(LONG_S / predicted)));
     const duration = (predicted / speed) * stretch;
 
     // text embedding
-    const encOut = await this.textEnc.run({ text_ids: textIds, style_ttl: style.ttl, text_mask: textMask });
+    const encOut = await this.textEnc.run({ text_ids: textIdsTensor, style_ttl: style.ttl, text_mask: textMask });
     const textEmb = encOut.text_emb!;
 
     // noisy latent [1, latentDim*compress, latentLen]
